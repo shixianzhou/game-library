@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using GameLibrary.Models;
+using GameLibrary.Services;
 
 namespace GameLibrary.Controls;
 
@@ -62,6 +63,24 @@ public partial class GameCard : UserControl
         card.MenuLaunchServer.Visibility = card.ServerButton.Visibility;
         card.MenuPin.Header = card.Game?.Pinned == true ? "取消置顶" : "置顶";
         card.CardMenu.DataContext = e.NewValue;
+        card.UpdateMissingBadge();
+    }
+
+    /// <summary>外部改过启动程序后，让卡片重新判断一次是否缺失。</summary>
+    public void RefreshReadiness() => UpdateMissingBadge();
+
+    /// <summary>目录或手动指定的启动程序不存在时，在封面上提示“程序缺失”。</summary>
+    private void UpdateMissingBadge()
+    {
+        if (Game == null)
+        {
+            MissingBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var ready = LaunchReadiness.TryCheck(Game, out var reason);
+        MissingBadge.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        MissingBadge.ToolTip = ready ? null : reason + "\n\n双击卡片可编辑并重新指定启动程序。";
     }
 
     private void OnMouseEnter(object sender, MouseEventArgs e)
@@ -74,8 +93,8 @@ public partial class GameCard : UserControl
         Shade.Opacity = 1;
         Shade.IsHitTestVisible = true;
         ActionsPanel.Visibility = Visibility.Visible;
-        Art.Effect = new BlurEffect { Radius = 4.0, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
-        InfoPanel.Effect = new BlurEffect { Radius = 2.2, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
+        Art.Effect = new BlurEffect { Radius = 14.0, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
+        InfoPanel.Effect = new BlurEffect { Radius = 10.0, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
         HoverRing.BeginAnimation(OpacityProperty,
             new DoubleAnimation(1, TimeSpan.FromMilliseconds(140)));
     }

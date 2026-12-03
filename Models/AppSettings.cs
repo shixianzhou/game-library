@@ -7,21 +7,12 @@ public sealed class AppSettings
 
 public sealed class BackgroundSettings
 {
-    /// <summary>图片目录；目录内的 jpg / png / bmp / gif 会轮播。</summary>
-    public string ImageDirectory { get; set; } = "";
-
-    /// <summary>视频目录；优先播放目录内的视频，媒体播放失败时回退到图片。</summary>
-    public string VideoDirectory { get; set; } = "";
-
-    /// <summary>填充 / 适应 / 拉伸 / 平铺。</summary>
+    /// <summary>填充 / 适应：主视觉里的游戏封面是铺满裁切，还是完整留边。</summary>
     public string DisplayMode { get; set; } = "填充";
 
-    /// <summary>图片轮换间隔（秒），可选 15 / 30 / 45 / 60。</summary>
-    public int RotationSeconds { get; set; } = 180;
+    /// <summary>从当前游戏封面提取主色，用在高亮文字、选中框和环境光上。</summary>
+    public bool DynamicColor { get; set; } = false;
 
-    /// <summary>从背景图提取主色，用在高亮文字、选中框和环境光上。</summary>
-    public bool DynamicColor { get; set; } = true;
-
-    /// <summary>窗口失去焦点时暂停视频背景。</summary>
-    public bool PauseOnDeactivated { get; set; } = true;
+    /// <summary>关闭动态配色时使用的高亮色，#RRGGBB。</summary>
+    public string AccentColor { get; set; } = "#80A94E";
 }

@@ -4,6 +4,8 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using GameLibrary.Services;
 
 namespace GameLibrary;
 
@@ -120,7 +122,14 @@ public partial class AppDialog : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        ApplyFrostedBackdrop();
+
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        // 铺好磨砂底纹后再淡入：遮罩和卡片各自淡入，窗口本身不参与透明度动画，
+        // 这样背景只是逐渐压暗，不会出现整窗一闪的中间帧。
+        Scrim.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease });
         Card.BeginAnimation(OpacityProperty,
             new DoubleAnimation(1, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease });
         CardOffset.BeginAnimation(TranslateTransform.YProperty,
@@ -128,13 +137,16 @@ public partial class AppDialog : Window
         ConfirmButton.Focus();
     }
 
+    /// <summary>卡片本身做成磨砂玻璃，背后的主窗口只压暗不模糊。</summary>
+    private void ApplyFrostedBackdrop() => FrostedPanel.Apply(this, Card, 14, 0x92);
+
     private void OnConfirmClick(object sender, RoutedEventArgs e) => Accept();
 
     private void OnCancelClick(object sender, RoutedEventArgs e) => Reject();
 
     private void OnBackdropMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource == Backdrop) Reject();
+        if (e.OriginalSource == Backdrop || e.OriginalSource == Scrim) Reject();
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)

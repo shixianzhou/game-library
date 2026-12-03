@@ -25,7 +25,7 @@ public sealed class GameEntry
     /// <summary>分离模式下的服务端目录。</summary>
     public string ServerDirectory { get; set; } = "";
 
-    /// <summary>手动指定的启动程序（绝对路径，留空则自动识别）。</summary>
+    /// <summary>手动指定的启动程序（绝对路径或相对游戏目录的路径；留空视为未配置，卡片提示程序缺失）。</summary>
     public string GameExecutable { get; set; } = "";
 
     public string ClientExecutable { get; set; } = "";
@@ -42,6 +42,9 @@ public sealed class GameEntry
 
     public DateTimeOffset AddedAt { get; set; } = DateTimeOffset.Now;
     public DateTimeOffset? LastPlayedAt { get; set; }
+
+    /// <summary>累计游玩时长（秒），游戏进程退出时由主窗口结算。</summary>
+    public long PlayTimeSeconds { get; set; }
 
     /// <summary>在“全部游戏”中置顶；可同时置顶多张，PinOrder 越大越靠前。</summary>
     public bool Pinned { get; set; }
@@ -78,6 +81,29 @@ public sealed class GameEntry
             }
             tags.Add(new GameTag(IsSeparated ? "客户端 + 服务端" : "本地游戏", false));
             return tags.Take(4).ToList();
+        }
+    }
+
+    [JsonIgnore]
+    public bool HasPlayTime => PlayTimeSeconds > 0;
+
+    /// <summary>卡片名称下方的小字，例如“已玩 · 10时20分钟”“已玩 · 25分钟”。</summary>
+    [JsonIgnore]
+    public string PlayTimeLabel => HasPlayTime ? "已玩 · " + PlayTimeDuration : "";
+
+    /// <summary>只有时长本身，例如“10时20分钟”“25分钟”“不足 1 分钟”。</summary>
+    [JsonIgnore]
+    public string PlayTimeDuration
+    {
+        get
+        {
+            if (PlayTimeSeconds <= 0) return "";
+            var minutes = (int)(PlayTimeSeconds / 60);
+            if (minutes < 1) return "不足 1 分钟";
+            var hours = minutes / 60;
+            minutes %= 60;
+            if (hours > 0) return minutes > 0 ? $"{hours}时{minutes}分钟" : $"{hours}时";
+            return $"{minutes}分钟";
         }
     }
 

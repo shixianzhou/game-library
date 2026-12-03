@@ -17,7 +17,7 @@
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
-                    <RowDefinition Height="140" />
+                    <RowDefinition Height="158" />
                 </Grid.RowDefinitions>
 
                 <controls:ArtworkView x:Name="Art"
@@ -27,7 +27,33 @@
                                       ImagePath="{Binding CoverPathResolved}"
                                       TopCornerRadius="10" />
 
-                <Border x:Name="InfoPanel" Grid.Row="1" Background="#080A06" CornerRadius="0,0,10,10" Padding="16,13,16,11">
+                <Border x:Name="MissingBadge"
+                        Grid.Row="0"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        Margin="10,0,0,10"
+                        CornerRadius="4"
+                        Background="#E62A1613"
+                        BorderBrush="#D9A4534A"
+                        BorderThickness="1"
+                        Padding="7,3"
+                        Visibility="Collapsed"
+                        IsHitTestVisible="False">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE7BA;"
+                                   FontFamily="{StaticResource IconFont}"
+                                   FontSize="10"
+                                   Foreground="#F0968A"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,5,0" />
+                        <TextBlock Text="程序缺失"
+                                   FontSize="10"
+                                   Foreground="#F5C3BB"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="InfoPanel" Grid.Row="1" Background="#080A06" CornerRadius="0,0,10,10" Padding="16,14,16,9">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -35,12 +61,25 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <TextBlock Text="{Binding Name}"
-                                   FontSize="18"
-                                   FontWeight="Bold"
-                                   Foreground="{StaticResource TextBrush}"
-                                   TextTrimming="CharacterEllipsis"
-                                   Margin="0,0,0,4" />
+                        <StackPanel Grid.Row="0" Margin="0,0,0,2">
+                            <TextBlock Text="{Binding Name}"
+                                       FontSize="18"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource TextBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                            <StackPanel Orientation="Horizontal"
+                                        Margin="0,6,0,0"
+                                        Visibility="{Binding HasPlayTime, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="已玩"
+                                           FontSize="10.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AppAccentBrush}" />
+                                <TextBlock Text="{Binding PlayTimeDuration, StringFormat=' · {0}'}"
+                                           FontSize="10.5"
+                                           Foreground="#8C9379"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </StackPanel>
 
                         <TextBlock Grid.Row="1"
                                    Text="{Binding DescriptionText}"
@@ -50,7 +89,7 @@
                                    TextWrapping="Wrap"
                                    TextTrimming="CharacterEllipsis"
                                    MaxHeight="35"
-                                   Margin="0,0,0,8" />
+                                   Margin="0,2,0,7" />
 
                         <ItemsControl Grid.Row="2" ItemsSource="{Binding Tags}">
                             <ItemsControl.ItemsPanel>
@@ -70,8 +109,8 @@
                                                 <Setter Property="BorderBrush" Value="#343A2A" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsHighlight}" Value="True">
-                                                        <Setter Property="Background" Value="#212A15" />
-                                                        <Setter Property="BorderBrush" Value="#8FAF52" />
+                                                        <Setter Property="Background" Value="{DynamicResource AppAccentSoftBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
                                                         <Setter Property="CornerRadius" Value="9" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
@@ -84,7 +123,7 @@
                                                     <Setter Property="Foreground" Value="#A9AD9A" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsHighlight}" Value="True">
-                                                            <Setter Property="Foreground" Value="#DCE8BC" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
                                                             <Setter Property="FontWeight" Value="SemiBold" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
@@ -104,7 +143,7 @@
                         ClipToBounds="True"
                         Visibility="Collapsed"
                         Opacity="1"
-                        Background="#B0050603"
+                        Background="#92050603"
                         IsHitTestVisible="False">
                     <Border.RenderTransform>
                         <TranslateTransform x:Name="ShadeTransform" Y="140" />
@@ -184,7 +223,7 @@
                         <TextBlock Text="&#xE70F;" FontFamily="{StaticResource IconFont}" FontSize="12" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem x:Name="MenuOpenFolder" Header="打开游戏目录" Click="OnMenuOpenFolder">
+                <MenuItem x:Name="MenuOpenFolder" Header="打开目录" Click="OnMenuOpenFolder">
                     <MenuItem.Icon>
                         <Path Data="{StaticResource FolderGeometry}" Width="14" Height="14"
                               Stretch="Uniform" Stroke="#D8DCCB" StrokeThickness="1.3"
@@ -193,7 +232,7 @@
                     </MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="从库中移除" Click="OnMenuDelete" Foreground="#E37B72">
+                <MenuItem Header="移除游戏" Click="OnMenuDelete" Foreground="#E37B72">
                     <MenuItem.Icon>
                         <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="#E37B72" />
                     </MenuItem.Icon>

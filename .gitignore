@@ -2,26 +2,32 @@
 [Bb]in/
 [Oo]bj/
 dist*/
+dist-*/
 release/
-release-framework/
+release-*/
 preview/
 .verify/
+artifacts/
+.tmp/
 
 # 运行时生成的数据
 library.json
 covers/
 crash.log
+*.log
 
 # 发布包
 *.zip
 
 # IDE / 用户配置
 .vs/
+.vscode/
 .idea/
 *.user
 *.suo
+*.pdb
 
 # 系统文件
 Thumbs.db
 desktop.ini
-artifacts/
+.DS_Store

@@ -5,30 +5,31 @@
         Title="添加游戏"
         Width="920" Height="780"
         WindowStyle="None"
+        AllowsTransparency="True"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
-        Background="#0E100A"
+        Background="Transparent"
         FontFamily="{StaticResource UiFont}"
         PreviewKeyDown="OnPreviewKeyDown"
         Loaded="OnLoaded">
     <Window.Resources>
         <Style x:Key="SectionCard" TargetType="{x:Type Border}">
-            <Setter Property="Background" Value="#151810" />
-            <Setter Property="BorderBrush" Value="#2C3223" />
+            <Setter Property="Background" Value="#171614" />
+            <Setter Property="BorderBrush" Value="#2E2D28" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Padding" Value="18,16" />
         </Style>
         <Style x:Key="FieldHint" TargetType="{x:Type TextBlock}">
             <Setter Property="FontSize" Value="10.5" />
-            <Setter Property="Foreground" Value="#7E8371" />
+            <Setter Property="Foreground" Value="#7F7E73" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style x:Key="FolderButton" TargetType="{x:Type Button}" BasedOn="{StaticResource IconButton}">
             <Setter Property="Width" Value="40" />
             <Setter Property="Height" Value="40" />
-            <Setter Property="Background" Value="#1A1E15" />
-            <Setter Property="BorderBrush" Value="#303626" />
+            <Setter Property="Background" Value="#1B1A18" />
+            <Setter Property="BorderBrush" Value="#34332D" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -41,8 +42,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#262C1D" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#485039" />
+                                <Setter TargetName="Bd" Property="Background" Value="#262521" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#48473F" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -51,8 +52,8 @@
         </Style>
     </Window.Resources>
 
-    <Border BorderBrush="#353B2B" BorderThickness="1" Background="#0E100A">
-        <Grid>
+    <Border x:Name="Panel" BorderBrush="#3A3933" BorderThickness="1" Background="#171614" CornerRadius="14" Opacity="0">
+        <Grid x:Name="ContentRoot">
             <Grid.RowDefinitions>
                 <RowDefinition Height="70" />
                 <RowDefinition Height="*" />
@@ -64,16 +65,16 @@
                 <StackPanel VerticalAlignment="Top" Margin="24,28,0,0">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="DialogTitle" Text="添加游戏" FontSize="18" FontWeight="Bold" />
-                        <Border Background="#23291B" BorderBrush="#3A4230" BorderThickness="1"
+                        <Border Background="#24231F" BorderBrush="#3A3933" BorderThickness="1"
                                 CornerRadius="4" Padding="7,1" Margin="10,1,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="ModeBadge" Text="新游戏" FontSize="9.5" Foreground="#AAB58C" />
+                            <TextBlock x:Name="ModeBadge" Text="新游戏" FontSize="9.5" Foreground="#B5B4A8" />
                         </Border>
                     </StackPanel>
                     <TextBlock x:Name="DialogSubtitle" Text="把本地游戏收进库里。目录可以现在选，也可以稍后编辑。"
-                               FontSize="10.5" Foreground="#858A77" Margin="0,3,0,0" />
+                               FontSize="10.5" Foreground="#85847A" Margin="0,3,0,0" />
                 </StackPanel>
 
-                <Button Style="{StaticResource CloseTitleBarButton}"
+                <Button Style="{StaticResource DialogCloseButton}"
                         HorizontalAlignment="Right" VerticalAlignment="Top"
                         Width="44" Height="42" Click="OnCloseClick" ToolTip="关闭">
                     <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="11" />
@@ -145,7 +146,7 @@
                             <StackPanel Grid.Column="1">
                                 <TextBlock Style="{StaticResource FieldLabel}" Text="封面图（可选）" />
                                 <Border Width="196" Height="118" CornerRadius="8" ClipToBounds="True"
-                                        Background="#0B0D08" BorderBrush="#343A2A" BorderThickness="1">
+                                        Background="#0F0F0D" BorderBrush="#35342E" BorderThickness="1">
                                     <controls:ArtworkView x:Name="CoverPreview" CornerRadius="8" />
                                 </Border>
                                 <StackPanel Orientation="Horizontal" Margin="5,9,0,0">
@@ -177,13 +178,13 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="客户端 / 服务端分离" FontSize="11.5"
-                                               Foreground="#B7BAA9" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                               Foreground="#B7B6AC" VerticalAlignment="Center" Margin="0,0,10,0" />
                                     <ToggleButton x:Name="SeparatedToggle" Style="{StaticResource ToggleSwitch}"
                                                   Checked="OnSeparatedChanged" Unchecked="OnSeparatedChanged" />
                                 </StackPanel>
                             </Grid>
 
-                            <Border Height="1" Background="#282D20" Margin="0,14,0,14" />
+                            <Border Height="1" Background="#2A2925" Margin="0,14,0,14" />
 
                             <!-- 不分离 -->
                             <StackPanel x:Name="SinglePanel">
@@ -200,13 +201,13 @@
                                     <Button Grid.Column="2" Style="{StaticResource FolderButton}"
                                             Click="OnBrowseSingleDirectory" ToolTip="选择游戏目录">
                                         <Path Data="{StaticResource FolderGeometry}" Width="18" Height="18"
-                                              Stretch="Uniform" Stroke="#C9CCBA" StrokeThickness="1.25"
+                                              Stretch="Uniform" Stroke="#C9C8BE" StrokeThickness="1.25"
                                               StrokeLineJoin="Round" HorizontalAlignment="Center"
                                               VerticalAlignment="Center" />
                                     </Button>
                                 </Grid>
                                 <TextBlock Style="{StaticResource FieldHint}" Margin="0,5,0,0"
-                                           Text="启动程序留空时，会自动在目录里寻找最合适的 exe。" />
+                                           Text="启动程序需要手动选择；留空时卡片会提示“程序缺失”，并且无法启动。" />
 
                                 <TextBlock Style="{StaticResource FieldLabel}" Text="启动程序"
                                            Margin="0,13,0,7" />
@@ -215,16 +216,11 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="7" />
                                         <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="7" />
-                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBox x:Name="SingleExecutableBox" Style="{StaticResource InputTextBox}"
-                                             ToolTip="留空则根据目录自动识别" />
+                                             ToolTip="要启动的 exe / bat / cmd，留空视为程序缺失" />
                                     <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="选择"
                                             Height="40" Padding="14,0" Click="OnBrowseSingleExecutable" />
-                                    <Button Grid.Column="4" Style="{StaticResource GhostButton}" Content="自动"
-                                            Height="40" Padding="11,0" Click="OnClearSingleExecutable"
-                                            ToolTip="清空手动选择，启动时自动识别" />
                                 </Grid>
                             </StackPanel>
 
@@ -236,14 +232,14 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
 
-                                <Border Background="#10130C" BorderBrush="#2A3021" BorderThickness="1"
+                                <Border Background="#141413" BorderBrush="#2C2B27" BorderThickness="1"
                                         CornerRadius="8" Padding="13">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource IconFont}"
-                                                       FontSize="12" Foreground="#8FB55B" Margin="0,0,7,0" />
+                                                       FontSize="12" Foreground="{DynamicResource AppAccentBrush}" Margin="0,0,7,0" />
                                             <TextBlock Text="客户端目录" FontSize="12.5" FontWeight="Bold" />
-                                            <TextBlock Text="必填" FontSize="9.5" Foreground="#7E8371"
+                                            <TextBlock Text="必填" FontSize="9.5" Foreground="#7F7E73"
                                                        Margin="7,2,0,0" />
                                         </StackPanel>
                                         <Grid Margin="0,9,0,0">
@@ -257,7 +253,7 @@
                                             <Button Grid.Column="2" Style="{StaticResource FolderButton}"
                                                     Click="OnBrowseClientDirectory" ToolTip="选择客户端目录">
                                                 <Path Data="{StaticResource FolderGeometry}" Width="18" Height="18"
-                                                      Stretch="Uniform" Stroke="#C9CCBA" StrokeThickness="1.25"
+                                                      Stretch="Uniform" Stroke="#C9C8BE" StrokeThickness="1.25"
                                                       StrokeLineJoin="Round" HorizontalAlignment="Center"
                                                       VerticalAlignment="Center" />
                                             </Button>
@@ -272,23 +268,23 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBox x:Name="ClientExecutableBox" Style="{StaticResource InputTextBox}"
-                                                     ToolTip="留空则自动识别客户端程序" />
+                                                     ToolTip="要启动的客户端 exe / bat / cmd，留空则无法启动客户端" />
                                             <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="选择"
                                                     Height="40" Padding="11,0" Click="OnBrowseClientExecutable" />
                                         </Grid>
                                         <TextBlock Style="{StaticResource FieldHint}" Margin="0,5,0,0"
-                                                   Text="留空时，启动会自动寻找客户端程序。" />
+                                                   Text="留空时无法启动客户端，卡片会提示程序缺失。" />
                                     </StackPanel>
                                 </Border>
 
-                                <Border Grid.Column="2" Background="#10130C" BorderBrush="#2A3021"
+                                <Border Grid.Column="2" Background="#141413" BorderBrush="#2C2B27"
                                         BorderThickness="1" CornerRadius="8" Padding="13">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE7B8;" FontFamily="{StaticResource IconFont}"
                                                        FontSize="12" Foreground="#C6A96B" Margin="0,1,7,0" />
                                             <TextBlock Text="服务端目录" FontSize="12.5" FontWeight="Bold" />
-                                            <TextBlock Text="必填" FontSize="9.5" Foreground="#7E8371"
+                                            <TextBlock Text="必填" FontSize="9.5" Foreground="#7F7E73"
                                                        Margin="7,2,0,0" />
                                         </StackPanel>
                                         <Grid Margin="0,9,0,0">
@@ -302,7 +298,7 @@
                                             <Button Grid.Column="2" Style="{StaticResource FolderButton}"
                                                     Click="OnBrowseServerDirectory" ToolTip="选择服务端目录">
                                                 <Path Data="{StaticResource FolderGeometry}" Width="18" Height="18"
-                                                      Stretch="Uniform" Stroke="#C9CCBA" StrokeThickness="1.25"
+                                                      Stretch="Uniform" Stroke="#C9C8BE" StrokeThickness="1.25"
                                                       StrokeLineJoin="Round" HorizontalAlignment="Center"
                                                       VerticalAlignment="Center" />
                                             </Button>
@@ -317,17 +313,17 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBox x:Name="ServerExecutableBox" Style="{StaticResource InputTextBox}"
-                                                     ToolTip="留空则自动识别服务端程序" />
+                                                     ToolTip="要启动的服务端 exe / bat / cmd，留空则无法启动服务端" />
                                             <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="选择"
                                                     Height="40" Padding="11,0" Click="OnBrowseServerExecutable" />
                                         </Grid>
                                         <TextBlock Style="{StaticResource FieldHint}" Margin="0,5,0,0"
-                                                   Text="留空时，启动会自动寻找服务端程序。" />
+                                                   Text="留空时无法启动服务端。" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
 
-                            <Border Height="1" Background="#282D20" Margin="0,14,0,14" />
+                            <Border Height="1" Background="#2A2925" Margin="0,14,0,14" />
 
                             <TextBlock Style="{StaticResource FieldLabel}" Text="启动参数（可选）"
                                        Margin="0,0,0,7" />
@@ -344,8 +340,8 @@
             </ScrollViewer>
 
             <!-- 底部操作 -->
-            <Border Grid.Row="2" BorderBrush="#272D1F" BorderThickness="0,1,0,0"
-                    Background="#11140D" Padding="24,0">
+            <Border Grid.Row="2" BorderBrush="#2A2925" BorderThickness="0,1,0,0"
+                    Background="#131312" Padding="24,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

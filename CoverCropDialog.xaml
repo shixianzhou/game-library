@@ -1,0 +1,81 @@
+<Window x:Class="GameLibrary.CoverCropDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="裁剪封面"
+        Width="880" Height="664"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        FontFamily="{StaticResource UiFont}"
+        Loaded="OnLoaded"
+        PreviewKeyDown="OnPreviewKeyDown">
+    <Border Background="#171614" BorderBrush="#35342E" BorderThickness="1" CornerRadius="14">
+        <Grid Margin="24,18,24,18">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0">
+                <StackPanel>
+                    <TextBlock Text="裁剪封面" FontSize="19" FontWeight="Bold" />
+                    <TextBlock x:Name="SourceHint" Text="拖动调整位置，滚轮缩放；图片按 16:9 导出为 JPG。"
+                               FontSize="11" Foreground="#85847A" Margin="0,5,0,0" />
+                </StackPanel>
+                <Button x:Name="CloseButton" Style="{StaticResource IconButton}"
+                        Width="34" Height="34" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Click="OnCancelClick">
+                    <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="12" />
+                </Button>
+            </Grid>
+
+            <Border Grid.Row="1" Margin="0,16,0,0" HorizontalAlignment="Center"
+                    BorderBrush="#2E2D28" BorderThickness="1" CornerRadius="10" Padding="1"
+                    Background="#0F0F0D">
+                <Canvas x:Name="CropCanvas" Width="736" Height="414" ClipToBounds="True"
+                        Background="#0F0F0D"
+                        MouseLeftButtonDown="OnCanvasMouseDown"
+                        MouseLeftButtonUp="OnCanvasMouseUp"
+                        MouseMove="OnCanvasMouseMove"
+                        MouseWheel="OnCanvasMouseWheel">
+                    <Image x:Name="CropImage" Stretch="Fill"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Border x:Name="CropFrame" BorderBrush="#E6FFFFFF" BorderThickness="1"
+                            Width="736" Height="414" IsHitTestVisible="False" />
+                </Canvas>
+            </Border>
+
+            <Grid Grid.Row="2" Margin="0,16,0,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="缩放" FontSize="11.5" Foreground="#A5A49A" VerticalAlignment="Center" />
+                    <Slider x:Name="ZoomSlider" Width="180" Margin="10,0,0,0"
+                            Minimum="100" Maximum="400" Value="100"
+                            VerticalAlignment="Center"
+                            ValueChanged="OnZoomSliderChanged" />
+                    <TextBlock x:Name="ZoomLabel" Text="100%" FontSize="11.5" Foreground="#7F7E73"
+                               Margin="10,0,0,0" VerticalAlignment="Center" Width="44" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="CancelButton" Style="{StaticResource GhostButton}" Height="40" Padding="20,0"
+                            Content="取消" Click="OnCancelClick" />
+                    <Button x:Name="OriginalButton" Style="{StaticResource SecondaryButton}" Height="40" Padding="20,0"
+                            Margin="10,0,0,0" Content="使用原图" Click="OnUseOriginalClick" />
+                    <Button x:Name="CropButton" Style="{StaticResource PrimaryButton}" Height="40" Padding="22,0"
+                            Margin="10,0,0,0" Click="OnCropClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7A8;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                       VerticalAlignment="Center" Margin="0,0,8,0" Foreground="White" />
+                            <TextBlock Text="裁剪并使用" FontSize="13" FontWeight="Bold" Foreground="White"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

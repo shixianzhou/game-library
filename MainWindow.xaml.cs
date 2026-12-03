@@ -20,23 +20,23 @@ public partial class MainWindow : Window
 {
     private readonly LibraryStore _store = new();
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
-    private readonly DispatcherTimer _slideshowTimer = new() { Interval = TimeSpan.FromSeconds(30) };
-    private readonly Dictionary<string, BitmapSource> _backgroundImageCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DispatcherTimer _accentTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly Dictionary<Process, PlaySession> _playSessions = new();
+    private readonly object _playSessionGate = new();
+
+    private sealed record PlaySession(Guid GameId, DateTime StartedAt);
 
     private LibraryData _data = new();
     private GameEntry? _featured;
-    private BackgroundSource _background = new(BackgroundMediaKind.None, Array.Empty<string>(), Array.Empty<string>(), "填充");
     private Color _accent = ColorExtractor.DefaultAccent;
-    private int _imageIndex = -1;
-    private int _videoIndex;
-    private string? _currentImagePath;
-    private string? _currentVideoPath;
-    private bool _frontIsA = true;
+    private string? _accentPendingPath;
     private bool _loaded;
     private bool _closing;
-    private bool _videoFailed;
-    private bool _videoTransitioning;
-    private int _videoTransitionId;
+    private bool _heroCollapsed;
+    private bool _heroAnimating;
+
+    /// <summary>滚动超过这个距离就把上方主视觉折叠起来。</summary>
+    private const double HeroCollapseOffset = 24;
     private string? _loadWarning;
     private double _windowedWidth;
     private double _windowedHeight;
@@ -47,7 +47,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _toastTimer.Tick += OnToastTick;
-        _slideshowTimer.Tick += OnSlideshowTick;
+        _accentTimer.Tick += OnAccentTimerTick;
         Hero.SizeChanged += OnHeroSizeChanged;
         SizeChanged += OnWindowSizeChanged;
 
@@ -86,9 +86,10 @@ public partial class MainWindow : Window
 
         if (_data.Window.Maximized) WindowState = WindowState.Maximized;
         _lastWindowState = WindowState;
+        AppVersionText.Text = AppVersion.Display;
         UpdateMaximizeGlyph();
         RefreshAll();
-        ApplyBackground();
+        ApplyBackgroundSettings(applyAccentNow: true);
 
         if (!string.IsNullOrWhiteSpace(_loadWarning))
             ShowToast(_loadWarning, true);
@@ -133,6 +134,7 @@ public partial class MainWindow : Window
             HeroArtwork.SeedText = "library-default";
             HeroArtwork.ImagePath = null;
             HeroTags.ItemsSource = null;
+            ScheduleAccentRefresh();
             return;
         }
 
@@ -143,14 +145,18 @@ public partial class MainWindow : Window
         HeroTitle.Text = game.Name;
         HeroDescription.Text = game.DescriptionText;
         HeroTags.ItemsSource = BuildTagPills(game);
-        HeroEyebrow.Text = game.LastPlayedAt.HasValue
+        var eyebrow = game.LastPlayedAt.HasValue
             ? "最近游玩 · " + game.LastPlayedLabel
             : "游戏库 · 尚未开始";
+        if (game.HasPlayTime)
+            eyebrow += " · 已玩" + game.PlayTimeDuration;
+        HeroEyebrow.Text = eyebrow;
         HeroServerButton.Visibility = game.IsSeparated ? Visibility.Visible : Visibility.Collapsed;
         HeroFolderButton.IsEnabled = Directory.Exists(game.PrimaryDirectory);
         HeroFolderButton.ToolTip = string.IsNullOrWhiteSpace(game.PrimaryDirectory)
             ? "还没有设置游戏目录"
             : game.PrimaryDirectory;
+        ScheduleAccentRefresh();
     }
 
     private static List<FrameworkElement> BuildTagPills(GameEntry game)
@@ -158,28 +164,35 @@ public partial class MainWindow : Window
         var pills = new List<FrameworkElement>();
         foreach (var tag in game.Tags)
         {
+            var text = new TextBlock
+            {
+                Text = tag.Text,
+                FontSize = 10.5,
+                FontWeight = tag.IsHighlight ? FontWeights.SemiBold : FontWeights.Normal,
+            };
+
             var border = new Border
             {
-                Background = new SolidColorBrush(tag.IsHighlight
-                    ? Color.FromRgb(0x21, 0x2A, 0x15)
-                    : Color.FromRgb(0x1D, 0x22, 0x17)),
-                BorderBrush = new SolidColorBrush(tag.IsHighlight
-                    ? Color.FromRgb(0x8F, 0xAF, 0x52)
-                    : Color.FromRgb(0x3A, 0x41, 0x30)),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(tag.IsHighlight ? 9 : 4),
                 Padding = new Thickness(8, 3, 8, 3),
                 Margin = new Thickness(0, 0, 6, 0),
-                Child = new TextBlock
-                {
-                    Text = tag.Text,
-                    FontSize = 10.5,
-                    FontWeight = tag.IsHighlight ? FontWeights.SemiBold : FontWeights.Normal,
-                    Foreground = new SolidColorBrush(tag.IsHighlight
-                        ? Color.FromRgb(0xDC, 0xE8, 0xBC)
-                        : Color.FromRgb(0xB9, 0xBC, 0xA9)),
-                },
+                Child = text,
             };
+
+            if (tag.IsHighlight)
+            {
+                border.SetResourceReference(Border.BackgroundProperty, "AppAccentSoftBrush");
+                border.SetResourceReference(Border.BorderBrushProperty, "AppAccentBrush");
+                text.SetResourceReference(TextBlock.ForegroundProperty, "AppAccentTextBrush");
+            }
+            else
+            {
+                border.Background = new SolidColorBrush(Color.FromRgb(0x1D, 0x1E, 0x18));
+                border.BorderBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x3B, 0x32));
+                text.Foreground = new SolidColorBrush(Color.FromRgb(0xB9, 0xBC, 0xA9));
+            }
+
             pills.Add(border);
         }
         return pills;
@@ -293,6 +306,8 @@ public partial class MainWindow : Window
         var result = GameLauncher.Start(game, server);
         if (!result.Success)
         {
+            // 启动失败多半是目录或启动程序失效：马上刷新这张卡片的“程序缺失”徽标。
+            RefreshCardReadiness(game);
             AppDialog.ShowInfo(this, server ? "后台启动失败" : "游戏启动失败", result.Message);
             return;
         }
@@ -304,6 +319,109 @@ public partial class MainWindow : Window
         RefreshCards();
         RefreshRail();
         ShowToast(result.Message);
+        if (!server) TrackPlaySession(game, result.Process);
+    }
+
+    /// <summary>只刷新某张卡片的可启动状态，不动整张列表。</summary>
+    private void RefreshCardReadiness(GameEntry game)
+    {
+        foreach (var card in GamesPanel.Children.OfType<GameCard>())
+        {
+            if (card.Game?.Id == game.Id)
+            {
+                card.RefreshReadiness();
+                return;
+            }
+        }
+    }
+
+    /// <summary>挂钩客户端进程，游戏正常退出时把本次时长累加进游戏记录。</summary>
+    private void TrackPlaySession(GameEntry game, Process? process)
+    {
+        if (process == null) return;
+        lock (_playSessionGate)
+        {
+            _playSessions[process] = new PlaySession(game.Id, DateTime.Now);
+        }
+
+        try
+        {
+            process.EnableRaisingEvents = true;
+            process.Exited += (_, _) => OnPlaySessionEnded(process);
+        }
+        catch
+        {
+            // 拿不到进程句柄时不统计时长，不影响启动本身。
+            lock (_playSessionGate) _playSessions.Remove(process);
+            return;
+        }
+
+        // 启动器可能在挂钩前就退出了，补一次结算。
+        try
+        {
+            if (process.HasExited) OnPlaySessionEnded(process);
+        }
+        catch
+        {
+            // 忽略。
+        }
+    }
+
+    private void OnPlaySessionEnded(Process process)
+    {
+        PlaySession? session;
+        lock (_playSessionGate)
+        {
+            if (!_playSessions.Remove(process, out session)) return;
+        }
+
+        var elapsed = DateTime.Now - session.StartedAt;
+        if (_closing) return;
+
+        // Exited 在后台线程触发，回到 UI 线程再改数据和界面。
+        try
+        {
+            Dispatcher.BeginInvoke(new Action(() => CommitPlayTime(session.GameId, elapsed)));
+        }
+        catch
+        {
+            // 窗口已经关闭时忽略，关闭前 SettlePlaySessions 已经结算过。
+        }
+    }
+
+    private void CommitPlayTime(Guid gameId, TimeSpan elapsed)
+    {
+        if (_closing) return;
+        var seconds = (long)Math.Round(elapsed.TotalSeconds);
+        if (seconds <= 0) return;
+
+        var game = _data.Games.FirstOrDefault(g => g.Id == gameId);
+        if (game == null) return;
+
+        game.PlayTimeSeconds += seconds;
+        SaveLibrary();
+        RefreshCards();
+    }
+
+    /// <summary>关闭程序时游戏还在运行：把进行中的会话结算掉再退出。</summary>
+    private void SettlePlaySessions()
+    {
+        List<PlaySession> sessions;
+        lock (_playSessionGate)
+        {
+            if (_playSessions.Count == 0) return;
+            sessions = _playSessions.Values.ToList();
+            _playSessions.Clear();
+        }
+
+        var now = DateTime.Now;
+        foreach (var session in sessions)
+        {
+            var seconds = (long)Math.Round((now - session.StartedAt).TotalSeconds);
+            if (seconds <= 0) continue;
+            var game = _data.Games.FirstOrDefault(g => g.Id == session.GameId);
+            if (game != null) game.PlayTimeSeconds += seconds;
+        }
     }
 
     private void AddGame(Window? owner = null)
@@ -429,7 +547,7 @@ public partial class MainWindow : Window
         {
             _data.Settings = settings;
             SaveLibrary();
-            ApplyBackground(keepCurrent: true);
+            ApplyBackgroundSettings(applyAccentNow: true);
             ShowToast("设置已保存");
         }
         RefreshAll();
@@ -438,6 +556,7 @@ public partial class MainWindow : Window
     public void AddGameFromSettings(Window owner) => AddGame(owner);
     public void EditGameFromSettings(Window owner, GameEntry game) => EditGame(game, owner);
     public void DeleteGameFromSettings(Window owner, GameEntry game) => DeleteGame(game, owner);
+    public void OpenGameFolderFromSettings(GameEntry game) => OpenGameFolder(game);
 
     private void SaveLibrary()
     {
@@ -452,427 +571,92 @@ public partial class MainWindow : Window
     }
 
     // =====================================================================
-    // 背景
+    // 背景与配色
     // =====================================================================
 
-    private void ApplyBackground(bool keepCurrent = false)
+    /// <summary>主视觉背景就是当前游戏封面：只刷新显示方式和高亮色。</summary>
+    private void ApplyBackgroundSettings(bool applyAccentNow)
     {
-        var previousKind = _background.Kind;
-        var previousDisplayMode = _background.DisplayMode;
-        var previousVideo = _currentVideoPath;
-        var previousImage = _currentImagePath;
+        HeroArtwork.ImageStretch = BackgroundLibrary.ToStretch(_data.Settings.Background.DisplayMode);
+        if (applyAccentNow) ApplyAccentNow();
+        else ScheduleAccentRefresh();
+    }
 
-        _slideshowTimer.Stop();
-        _slideshowTimer.Interval = TimeSpan.FromSeconds(
-            _data.Settings.Background.RotationSeconds is 180 or 300 or 600
-                ? _data.Settings.Background.RotationSeconds
-                : 180);
-
-        var next = BackgroundLibrary.Resolve(_data.Settings.Background);
-
-        // 只改了轮换时间这类设置时，继续用当前这张图/这段视频，不重新随机。
-        if (keepCurrent
-            && next.Kind == previousKind
-            && next.DisplayMode == previousDisplayMode
-            && CanKeepCurrent(next, previousVideo, previousImage))
+    /// <summary>切换游戏后延迟两秒取色，连续滚动时不会反复解码封面。</summary>
+    private void ScheduleAccentRefresh()
+    {
+        _accentTimer.Stop();
+        if (!_data.Settings.Background.DynamicColor)
         {
-            _background = next;
-            StartRotation();
-            SetHeaderMediaBackground(next.Kind != BackgroundMediaKind.None);
+            ApplyAccent(ParseAccentColor(_data.Settings.Background.AccentColor));
             return;
         }
 
-        _videoFailed = false;
-        _videoTransitioning = false;
-        _videoTransitionId++;
-        _imageIndex = -1;
-        _videoIndex = 0;
-
-        try
-        {
-            HeroVideo.BeginAnimation(OpacityProperty, null);
-            HeroVideo.Opacity = 1;
-            HeroVideo.Clock = null;
-            HeroVideo.Stop();
-            HeroVideo.Source = null;
-        }
-        catch
-        {
-            // 某些解码器在关闭时会抛异常，忽略即可。
-        }
-        HeroVideoFade.BeginAnimation(OpacityProperty, null);
-        HeroVideoFade.Opacity = 0;
-        HeroVideoFade.Visibility = Visibility.Collapsed;
-        HeroVideo.Visibility = Visibility.Collapsed;
-        HeroImageLayer.Visibility = Visibility.Collapsed;
-        HeroTileRect.Visibility = Visibility.Collapsed;
-        HeroImageA.Source = null;
-        HeroImageB.Source = null;
-        _currentImagePath = null;
-        _currentVideoPath = null;
-        HeroImageA.Opacity = 1;
-        HeroImageB.Opacity = 0;
-
-        _background = next;
-        switch (_background.Kind)
-        {
-            case BackgroundMediaKind.Video:
-                HeroArtwork.Visibility = Visibility.Collapsed;
-                HeroVideo.Stretch = BackgroundLibrary.ToStretch(_background.DisplayMode);
-                HeroVideo.Visibility = Visibility.Visible;
-                _videoIndex = IndexOrRandom(_background.Videos, previousVideo);
-                PlayCurrentVideo();
-                break;
-            case BackgroundMediaKind.Image:
-                HeroArtwork.Visibility = Visibility.Collapsed;
-                ShowImageLayer(previousImage);
-                break;
-            default:
-                HeroArtwork.Visibility = Visibility.Visible;
-                ApplyAccent(ColorExtractor.DefaultAccent);
-                break;
-        }
-
-        StartRotation();
-        SetHeaderMediaBackground(_background.Kind != BackgroundMediaKind.None);
+        _accentPendingPath = _featured?.CoverPathResolved;
+        _accentTimer.Start();
     }
 
-    private static int PickRandomIndex(int count) =>
-        count > 1 ? Random.Shared.Next(count) : 0;
-
-    /// <summary>优先沿用上一次的素材；它已不在新列表里时才随机挑一个。</summary>
-    private static int IndexOrRandom(IReadOnlyList<string> items, string? preferred)
+    private void OnAccentTimerTick(object? sender, EventArgs e)
     {
-        if (preferred != null)
-        {
-            for (var i = 0; i < items.Count; i++)
-            {
-                if (string.Equals(items[i], preferred, StringComparison.OrdinalIgnoreCase)) return i;
-            }
-        }
-        return PickRandomIndex(items.Count);
+        _accentTimer.Stop();
+        ApplyAccentNow();
     }
 
-    /// <summary>当前显示的素材是否仍然有效（保存设置时用来避免无谓的重新随机）。</summary>
-    private bool CanKeepCurrent(BackgroundSource next, string? video, string? image) => next.Kind switch
-    {
-        BackgroundMediaKind.Video =>
-            HeroVideo.Visibility == Visibility.Visible && video != null && next.Videos.Contains(video),
-        BackgroundMediaKind.Image =>
-            HeroImageLayer.Visibility == Visibility.Visible && image != null && next.Images.Contains(image),
-        _ => true,
-    };
-
-    /// <summary>按当前的可见图层与素材数量决定是否启动轮换计时器。</summary>
-    private void StartRotation()
-    {
-        _slideshowTimer.Stop();
-        var useVideo = HeroVideo.Visibility == Visibility.Visible;
-        var rotating = useVideo
-            ? _background.Videos.Count > 1
-            : HeroImageLayer.Visibility == Visibility.Visible && _background.Images.Count > 1;
-        if (rotating) _slideshowTimer.Start();
-    }
-
-    private void SetHeaderMediaBackground(bool active)
-    {
-        GamesHeader.Background = active
-            ? Brushes.Transparent
-            : (Brush)FindResource("BgBrush");
-    }
-
-    private void ShowImageLayer(string? preferredPath = null)
-    {
-        if (_background.Images.Count == 0)
-        {
-            _currentImagePath = null;
-            HeroArtwork.Visibility = Visibility.Visible;
-            return;
-        }
-
-        HeroImageLayer.Visibility = Visibility.Visible;
-        _imageIndex = IndexOrRandom(_background.Images, preferredPath);
-        var path = _background.Images[_imageIndex];
-        _currentImagePath = path;
-        if (BackgroundLibrary.IsTile(_background.DisplayMode))
-        {
-            HeroImageA.Visibility = Visibility.Collapsed;
-            HeroImageB.Visibility = Visibility.Collapsed;
-            HeroTileRect.Visibility = Visibility.Visible;
-            UpdateTileBrush(path);
-        }
-        else
-        {
-            HeroTileRect.Visibility = Visibility.Collapsed;
-            HeroImageA.Visibility = Visibility.Visible;
-            HeroImageB.Visibility = Visibility.Visible;
-            HeroImageA.Stretch = BackgroundLibrary.ToStretch(_background.DisplayMode);
-            HeroImageB.Stretch = BackgroundLibrary.ToStretch(_background.DisplayMode);
-            HeroImageA.BeginAnimation(OpacityProperty, null);
-            HeroImageB.BeginAnimation(OpacityProperty, null);
-            SetImage(HeroImageA, path);
-            HeroImageA.Opacity = 1;
-            HeroImageB.Opacity = 0;
-            _frontIsA = true;
-        }
-
-        RefreshDynamicAccent(path);
-    }
-
-    private void OnSlideshowTick(object? sender, EventArgs e)
-    {
-        if (HeroVideo.Visibility == Visibility.Visible)
-        {
-            if (_background.Videos.Count < 2) return;
-            _videoIndex = (_videoIndex + 1) % _background.Videos.Count;
-            PlayCurrentVideo(true);
-            return;
-        }
-
-        if (_background.Kind != BackgroundMediaKind.Image || _background.Images.Count < 2) return;
-        _imageIndex = (_imageIndex + 1) % _background.Images.Count;
-        var path = _background.Images[_imageIndex];
-        _currentImagePath = path;
-
-        if (BackgroundLibrary.IsTile(_background.DisplayMode))
-        {
-            UpdateTileBrush(path);
-        }
-        else
-        {
-            var incoming = _frontIsA ? HeroImageB : HeroImageA;
-            var outgoing = _frontIsA ? HeroImageA : HeroImageB;
-            incoming.BeginAnimation(OpacityProperty, null);
-            outgoing.BeginAnimation(OpacityProperty, null);
-            SetImage(incoming, path);
-            incoming.Stretch = BackgroundLibrary.ToStretch(_background.DisplayMode);
-            incoming.Opacity = 0;
-            incoming.Visibility = Visibility.Visible;
-
-            var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
-            incoming.BeginAnimation(OpacityProperty,
-                new DoubleAnimation(1, TimeSpan.FromMilliseconds(500)) { EasingFunction = ease });
-            outgoing.BeginAnimation(OpacityProperty,
-                new DoubleAnimation(0, TimeSpan.FromMilliseconds(500)) { EasingFunction = ease });
-            _frontIsA = !_frontIsA;
-        }
-
-        RefreshDynamicAccent(path);
-    }
-
-    private void SetImage(Image target, string path)
-    {
-        try
-        {
-            target.Source = LoadBackgroundBitmap(path);
-        }
-        catch
-        {
-            // 单张图片失败时保留上一张。
-        }
-    }
-
-    private BitmapSource? LoadBackgroundBitmap(string path)
-    {
-        if (_backgroundImageCache.TryGetValue(path, out var cached)) return cached;
-        try
-        {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-            bitmap.DecodePixelWidth = 1920;
-            bitmap.UriSource = new Uri(path, UriKind.Absolute);
-            bitmap.EndInit();
-            bitmap.Freeze();
-            if (_backgroundImageCache.Count > 12) _backgroundImageCache.Clear();
-            _backgroundImageCache[path] = bitmap;
-            return bitmap;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private void UpdateTileBrush(string path)
-    {
-        var bitmap = LoadBackgroundBitmap(path);
-        if (bitmap == null) return;
-        var brush = new ImageBrush(bitmap)
-        {
-            Stretch = Stretch.Fill,
-            TileMode = TileMode.Tile,
-            ViewportUnits = BrushMappingMode.Absolute,
-            Viewport = new Rect(0, 0, 420, 236),
-            ViewboxUnits = BrushMappingMode.RelativeToBoundingBox,
-            Viewbox = new Rect(0, 0, 1, 1),
-        };
-        HeroTileRect.Fill = brush;
-    }
-
-    private void PlayCurrentVideo(bool fade = false)
-    {
-        if (_background.Videos.Count == 0) return;
-        try
-        {
-            _videoFailed = false;
-            _currentVideoPath = _background.Videos[_videoIndex];
-            var uri = new Uri(_background.Videos[_videoIndex], UriKind.Absolute);
-            if (!fade)
-            {
-                HeroVideo.BeginAnimation(OpacityProperty, null);
-                HeroVideo.Opacity = 1;
-                StartLoopingVideo(uri);
-                return;
-            }
-
-            _videoTransitioning = true;
-            var token = ++_videoTransitionId;
-            FadeCover(1, 150, () =>
-            {
-                if (token != _videoTransitionId || _closing) return;
-                try
-                {
-                    StartLoopingVideo(uri);
-                }
-                catch
-                {
-                    OnVideoUnavailable();
-                }
-            });
-        }
-        catch
-        {
-            OnVideoUnavailable();
-        }
-    }
-
-    /// <summary>
-    /// 用 MediaTimeline 的重复行为在媒体管线内部循环，避免 MediaEnded → seek 回开头造成的卡顿。
-    /// </summary>
-    private void StartLoopingVideo(Uri uri)
-    {
-        HeroVideo.Stop();
-        HeroVideo.Clock = null;
-        var timeline = new MediaTimeline(uri) { RepeatBehavior = RepeatBehavior.Forever };
-        HeroVideo.Clock = timeline.CreateClock();
-    }
-
-    /// <summary>用一层黑色遮罩做短暂淡入淡出，遮住视频切换和回到开头的跳变。</summary>
-    private void FadeCover(double to, int milliseconds, Action? completed = null)
-    {
-        HeroVideoFade.Visibility = Visibility.Visible;
-        HeroVideoFade.BeginAnimation(OpacityProperty, null);
-        var animation = new DoubleAnimation(HeroVideoFade.Opacity, to, TimeSpan.FromMilliseconds(milliseconds))
-        {
-            FillBehavior = FillBehavior.Stop,
-        };
-        animation.Completed += (_, _) =>
-        {
-            HeroVideoFade.BeginAnimation(OpacityProperty, null);
-            HeroVideoFade.Opacity = to;
-            if (to <= 0) HeroVideoFade.Visibility = Visibility.Collapsed;
-            completed?.Invoke();
-        };
-        HeroVideoFade.BeginAnimation(OpacityProperty, animation);
-    }
-
-    /// <summary>时钟驱动的视频用控制器暂停/恢复；普通 Source 播放走 MediaElement 自身。</summary>
-    private void PauseVideoClock()
-    {
-        try { (HeroVideo.Clock?.Controller as ClockController)?.Pause(); } catch { }
-    }
-
-    private void ResumeVideoClock()
-    {
-        try { (HeroVideo.Clock?.Controller as ClockController)?.Resume(); } catch { }
-    }
-
-    private void OnVideoMediaOpened(object sender, RoutedEventArgs e)
-    {
-        if (_background.Kind != BackgroundMediaKind.Video || _closing) return;
-        if (HeroVideo.Clock == null)
-        {
-            if (!(_data.Settings.Background.PauseOnDeactivated && !IsActive))
-            {
-                try { HeroVideo.Play(); } catch { OnVideoUnavailable(); }
-            }
-        }
-        else if (_data.Settings.Background.PauseOnDeactivated && !IsActive)
-        {
-            PauseVideoClock();
-        }
-
-        if (_videoTransitioning) FadeCover(0, 240, () => _videoTransitioning = false);
-    }
-
-    private void OnVideoMediaEnded(object sender, RoutedEventArgs e)
-    {
-        if (_closing || _videoTransitioning || _background.Kind != BackgroundMediaKind.Video || _background.Videos.Count == 0) return;
-        if (HeroVideo.Clock != null) return; // 时钟重复播放由媒体管线自己接管
-
-        // 轮换节奏由「轮换时间」计时器控制：短片直接从头循环，切换新视频时才做渐隐。
-        try
-        {
-            HeroVideo.Position = TimeSpan.Zero;
-            HeroVideo.Play();
-        }
-        catch
-        {
-            OnVideoUnavailable();
-        }
-    }
-
-    private void OnVideoMediaFailed(object sender, ExceptionRoutedEventArgs e)
-    {
-        if (_closing) return;
-        OnVideoUnavailable(e.ErrorException?.Message);
-    }
-
-    private void OnVideoUnavailable(string? reason = null)
-    {
-        if (_videoFailed) return;
-        _videoFailed = true;
-        _videoTransitioning = false;
-        HeroVideo.BeginAnimation(OpacityProperty, null);
-        HeroVideo.Opacity = 1;
-        HeroVideoFade.BeginAnimation(OpacityProperty, null);
-        HeroVideoFade.Opacity = 0;
-        HeroVideoFade.Visibility = Visibility.Collapsed;
-        HeroVideo.Visibility = Visibility.Collapsed;
-        try { HeroVideo.Stop(); } catch { }
-
-        if (_background.Images.Count > 0)
-        {
-            HeroArtwork.Visibility = Visibility.Collapsed;
-            ShowImageLayer();
-            StartRotation();
-            ShowToast("视频背景无法播放，已切换为图片背景", true);
-        }
-        else
-        {
-            HeroArtwork.Visibility = Visibility.Visible;
-            ApplyAccent(ColorExtractor.DefaultAccent);
-            SetHeaderMediaBackground(false);
-            ShowToast("视频背景无法播放，已恢复默认背景", true);
-        }
-    }
-
-    private void RefreshDynamicAccent(string imagePath)
+    private void ApplyAccentNow()
     {
         if (!_data.Settings.Background.DynamicColor)
         {
-            ApplyAccent(ColorExtractor.DefaultAccent);
+            ApplyAccent(ParseAccentColor(_data.Settings.Background.AccentColor));
             return;
         }
-        ApplyAccent(ColorExtractor.FromImage(imagePath));
+
+        var path = _featured?.CoverPathResolved ?? _accentPendingPath;
+        ApplyAccent(path == null ? ColorExtractor.DefaultAccent : ColorExtractor.FromImage(path));
+    }
+
+    /// <summary>色板存的是 #RRGGBB；内容不合法时回退默认绿。</summary>
+    private static Color ParseAccentColor(string? value)
+    {
+        if (value == null || value.Length != 7 || value[0] != '#') return ColorExtractor.DefaultAccent;
+        try
+        {
+            return (Color)ColorConverter.ConvertFromString(value);
+        }
+        catch
+        {
+            return ColorExtractor.DefaultAccent;
+        }
     }
 
     private void ApplyAccent(Color color)
     {
         _accent = color;
-        Resources["AppAccentBrush"] = new SolidColorBrush(color);
+
+        // 高亮色同时派生几档底色，供主界面和设置窗口共用（都通过 DynamicResource 引用）。
+        var accent = Frozen(color);
+        var text = Frozen(Mix(color, Colors.White, 0.78));
+        var soft = Frozen(Mix(Color.FromRgb(0x12, 0x15, 0x0C), color, 0.22));
+        var hover = Frozen(Mix(Color.FromRgb(0x0F, 0x11, 0x0A), color, 0.14));
+        var selected = Frozen(Mix(Color.FromRgb(0x0F, 0x11, 0x0A), color, 0.22));
+
+        var app = Application.Current;
+        if (app != null)
+        {
+            app.Resources["AppAccentBrush"] = accent;
+            app.Resources["AppAccentTextBrush"] = text;
+            app.Resources["AppAccentSoftBrush"] = soft;
+            app.Resources["AppAccentHoverBrush"] = hover;
+            app.Resources["AppAccentSelectedBrush"] = selected;
+        }
+        else
+        {
+            Resources["AppAccentBrush"] = accent;
+            Resources["AppAccentTextBrush"] = text;
+            Resources["AppAccentSoftBrush"] = soft;
+            Resources["AppAccentHoverBrush"] = hover;
+            Resources["AppAccentSelectedBrush"] = selected;
+        }
+
         var tint = new RadialGradientBrush
         {
             Center = new Point(0.78, 0.35),
@@ -886,6 +670,21 @@ public partial class MainWindow : Window
         if (_loaded) RefreshRail();
     }
 
+    private static SolidColorBrush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Color Mix(Color from, Color to, double amount)
+    {
+        amount = Math.Clamp(amount, 0, 1);
+        return Color.FromRgb(
+            (byte)Math.Round(from.R + (to.R - from.R) * amount),
+            (byte)Math.Round(from.G + (to.G - from.G) * amount),
+            (byte)Math.Round(from.B + (to.B - from.B) * amount));
+    }
     // =====================================================================
     // 窗口与交互
     // =====================================================================
@@ -907,6 +706,11 @@ public partial class MainWindow : Window
         if (_featured != null) OpenGameFolder(_featured);
     }
 
+    private void OnHeroEditClick(object sender, RoutedEventArgs e)
+    {
+        if (_featured != null) EditGame(_featured);
+    }
+
     private void OnRailGameClick(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: GameEntry game })
@@ -915,6 +719,27 @@ public partial class MainWindow : Window
             RefreshHero();
             RefreshRail();
         }
+    }
+
+    /// <summary>在主视觉上滚动滚轮：一格切一款游戏，到头循环。</summary>
+    private void OnHeroMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (!_loaded || e.Delta == 0) return;
+        e.Handled = true;
+
+        var games = _data.Games
+            .OrderByDescending(g => g.LastPlayedAt ?? DateTimeOffset.MinValue)
+            .ThenBy(g => g.AddedAt)
+            .ToList();
+        if (games.Count == 0) return;
+
+        var index = games.FindIndex(g => g.Id == _featured?.Id);
+        if (index < 0) index = 0;
+        index = (index + (e.Delta > 0 ? -1 : 1) + games.Count) % games.Count;
+
+        _featured = games[index];
+        RefreshHero();
+        RefreshRail();
     }
 
     private void OnMenuButtonClick(object sender, RoutedEventArgs e)
@@ -982,7 +807,7 @@ public partial class MainWindow : Window
 
             _featured = null;
             RefreshAll();
-            ApplyBackground();
+            ApplyBackgroundSettings(applyAccentNow: true);
             ShowToast(copiedCovers > 0
                 ? $"已导入 {importedCount} 个游戏，复制 {copiedCovers} 张封面"
                 : $"已导入 {importedCount} 个游戏");
@@ -999,7 +824,7 @@ public partial class MainWindow : Window
     private void OnMenuAbout(object sender, RoutedEventArgs e)
     {
         AppDialog.ShowInfo(this, "关于游戏库",
-            "本地游戏库  v1.0.0\n\n" +
+            $"本地游戏库  {AppVersion.Display}\n\n" +
             "一个不需要联网的本地游戏收藏夹：添加游戏目录、记录封面与描述，客户端与服务端可以分开放置并分别启动。\n\n" +
             $"数据目录：\n{_store.DataDirectory}");
     }
@@ -1088,38 +913,6 @@ public partial class MainWindow : Window
         MaximizeButton.ToolTip = WindowState == WindowState.Maximized ? "还原" : "最大化";
     }
 
-    private void OnActivated(object sender, EventArgs e)
-    {
-        if (!_loaded) return;
-        if (_data.Settings.Background.PauseOnDeactivated &&
-            _background.Kind == BackgroundMediaKind.Video &&
-            (HeroVideo.Source != null || HeroVideo.Clock != null))
-        {
-            try
-            {
-                if (HeroVideo.Clock == null) HeroVideo.Play();
-                else ResumeVideoClock();
-            }
-            catch { }
-            StartRotation();
-        }
-    }
-
-    private void OnDeactivated(object sender, EventArgs e)
-    {
-        if (_loaded && _data.Settings.Background.PauseOnDeactivated &&
-            _background.Kind == BackgroundMediaKind.Video)
-        {
-            try
-            {
-                if (HeroVideo.Clock == null) HeroVideo.Pause();
-                else PauseVideoClock();
-            }
-            catch { }
-            _slideshowTimer.Stop();
-        }
-    }
-
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.F5)
@@ -1148,8 +941,7 @@ public partial class MainWindow : Window
     {
         _closing = true;
         _toastTimer.Stop();
-        _slideshowTimer.Stop();
-        try { HeroVideo.Stop(); HeroVideo.Close(); } catch { }
+        _accentTimer.Stop();
 
         var bounds = RestoreBounds;
         if (bounds.Width >= MinWidth && bounds.Height >= MinHeight)
@@ -1158,7 +950,65 @@ public partial class MainWindow : Window
             _data.Window.Height = bounds.Height;
         }
         _data.Window.Maximized = WindowState == WindowState.Maximized;
+        SettlePlaySessions();
         try { _store.Save(_data); } catch { }
+    }
+
+    /// <summary>滚动游戏列表：往下滚时收起上方主视觉，滚回顶部时再展开。</summary>
+    private void OnGamesScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (!_loaded || _heroAnimating) return;
+
+        var offset = GamesScroll.VerticalOffset;
+        if (!_heroCollapsed)
+        {
+            // 内容本身不够滚动时不折叠，避免列表很空的时候来回抖动。
+            if (offset >= HeroCollapseOffset && GamesScroll.ScrollableHeight >= 80)
+            {
+                SetHeroCollapsed(true);
+            }
+        }
+        else if (offset <= 0.5 && e.VerticalChange < 0)
+        {
+            SetHeroCollapsed(false);
+        }
+    }
+
+    private void SetHeroCollapsed(bool collapse)
+    {
+        if (_heroCollapsed == collapse || _heroAnimating) return;
+        _heroCollapsed = collapse;
+
+        var duration = TimeSpan.FromMilliseconds(collapse ? 320 : 380);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        var heroTo = new GridLength(collapse ? 0 : 1.08, GridUnitType.Star);
+        var headerMargin = new Thickness(56, collapse ? 74 : 18, 56, 0);
+
+        _heroAnimating = true;
+
+        var rowAnimation = new GridLengthAnimation
+        {
+            From = HeroRow.Height,
+            To = heroTo,
+            Duration = duration,
+            EasingFunction = ease,
+        };
+        rowAnimation.Completed += (_, _) =>
+        {
+            HeroRow.BeginAnimation(RowDefinition.HeightProperty, null);
+            HeroRow.Height = heroTo;
+            GamesHeader.BeginAnimation(FrameworkElement.MarginProperty, null);
+            GamesHeader.Margin = headerMargin;
+            TopBarScrim.BeginAnimation(OpacityProperty, null);
+            TopBarScrim.Opacity = collapse ? 1 : 0;
+            _heroAnimating = false;
+        };
+        HeroRow.BeginAnimation(RowDefinition.HeightProperty, rowAnimation);
+
+        GamesHeader.BeginAnimation(FrameworkElement.MarginProperty,
+            new ThicknessAnimation(headerMargin, duration) { EasingFunction = ease });
+        TopBarScrim.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(collapse ? 1 : 0, TimeSpan.FromMilliseconds(220)));
     }
 
     private void ShowToast(string message, bool error = false)

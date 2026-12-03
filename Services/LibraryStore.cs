@@ -33,6 +33,12 @@ public sealed class LibraryStore
             var json = File.ReadAllText(ConfigPath, Encoding.UTF8);
             var data = JsonSerializer.Deserialize<LibraryData>(json, JsonOptions) ?? new LibraryData();
             Normalize(data);
+            if (!json.Contains("\"accentColor\"", StringComparison.OrdinalIgnoreCase))
+            {
+                // 旧配置里没有高亮色字段时，dynamicColor 只是当时的默认值，不算用户选择，
+                // 按新的默认口径关掉动态配色（固定色保持默认绿）。
+                data.Settings.Background.DynamicColor = false;
+            }
             AttachCoverPaths(data);
             return data;
         }
@@ -171,10 +177,10 @@ public sealed class LibraryStore
         data.Window ??= new WindowSettings();
         data.Settings ??= new AppSettings();
         data.Settings.Background ??= new BackgroundSettings();
-        if (data.Settings.Background.DisplayMode is not ("填充" or "适应" or "拉伸" or "平铺"))
+        if (data.Settings.Background.DisplayMode is not ("填充" or "适应"))
             data.Settings.Background.DisplayMode = "填充";
-        if (data.Settings.Background.RotationSeconds is not (180 or 300 or 600))
-            data.Settings.Background.RotationSeconds = 180;
+        if (!IsHexColor(data.Settings.Background.AccentColor))
+            data.Settings.Background.AccentColor = "#80A94E";
         data.Version = 1;
 
         var seen = new HashSet<Guid>();
@@ -196,6 +202,7 @@ public sealed class LibraryStore
             game.Version ??= "";
             game.Highlight = (game.Highlight ?? "").Trim();
             if (game.Highlight.Length > 8) game.Highlight = game.Highlight[..8];
+            if (game.PlayTimeSeconds < 0) game.PlayTimeSeconds = 0;
             game.GameDirectory ??= "";
             game.ClientDirectory ??= "";
             game.ServerDirectory ??= "";
@@ -222,5 +229,16 @@ public sealed class LibraryStore
                 game.PinOrder = pinSeed - i;
             }
         }
+    }
+
+    /// <summary>色板保存的是 #RRGGBB，读到脏数据时回退默认色。</summary>
+    private static bool IsHexColor(string? value)
+    {
+        if (value is null || value.Length != 7 || value[0] != '#') return false;
+        for (var i = 1; i < value.Length; i++)
+        {
+            if (!Uri.IsHexDigit(value[i])) return false;
+        }
+        return true;
     }
 }

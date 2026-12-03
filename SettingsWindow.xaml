@@ -5,9 +5,10 @@
         Title="设置"
         Width="960" Height="650"
         WindowStyle="None"
+        AllowsTransparency="True"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
-        Background="#0E100A"
+        Background="Transparent"
         FontFamily="{StaticResource UiFont}"
         PreviewKeyDown="OnPreviewKeyDown"
         Loaded="OnLoaded">
@@ -24,7 +25,7 @@
                         <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8">
                             <Grid>
                                 <Border x:Name="AccentBar" Width="3" Height="17" CornerRadius="1.5"
-                                        Background="#8FB55B" HorizontalAlignment="Left"
+                                        Background="{DynamicResource AppAccentBrush}" HorizontalAlignment="Left"
                                         Opacity="0" />
                                 <ContentPresenter Margin="15,0,10,0" VerticalAlignment="Center"
                                                   HorizontalAlignment="Left" />
@@ -32,11 +33,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#1D2218" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppAccentHoverBrush}" />
                                 <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
                             </Trigger>
                             <Trigger Property="Tag" Value="selected">
-                                <Setter TargetName="Bd" Property="Background" Value="#252B1D" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppAccentSelectedBrush}" />
                                 <Setter TargetName="AccentBar" Property="Opacity" Value="1" />
                                 <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
                             </Trigger>
@@ -47,8 +48,8 @@
         </Style>
 
         <Style x:Key="SettingCard" TargetType="{x:Type Border}">
-            <Setter Property="Background" Value="#151810" />
-            <Setter Property="BorderBrush" Value="#2C3223" />
+            <Setter Property="Background" Value="#171614" />
+            <Setter Property="BorderBrush" Value="#2E2D28" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="9" />
             <Setter Property="Padding" Value="18,3" />
@@ -75,15 +76,15 @@
         </Style>
     </Window.Resources>
 
-    <Border BorderBrush="#353B2B" BorderThickness="1" Background="#0E100A">
-        <Grid>
+    <Border x:Name="Panel" BorderBrush="#3A3933" BorderThickness="1" Background="#171614" CornerRadius="14" Opacity="0">
+        <Grid x:Name="ContentRoot">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="184" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
             <!-- 左侧导航 -->
-            <Border Background="#11140D" BorderBrush="#272C1F" BorderThickness="0,0,1,0">
+            <Border Background="#C6131312" BorderBrush="#272C1F" BorderThickness="0,0,1,0">
                 <Grid Margin="16,24,16,16">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -122,7 +123,7 @@
 
                     <StackPanel Grid.Row="2" Margin="4,0,0,0">
                         <TextBlock Text="本地游戏库" FontSize="10.5" Foreground="#8A8F7B" />
-                        <TextBlock Text="v1.0.0" FontSize="10" Foreground="#5E6354" Margin="0,2,0,0" />
+                        <TextBlock x:Name="VersionText" Text="v1.5" FontSize="10" Foreground="#5E6354" Margin="0,2,0,0" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -138,7 +139,7 @@
                 <Grid x:Name="PageHeader" MouseLeftButtonDown="OnTitleBarMouseDown">
                     <TextBlock x:Name="PageTitle" Text="背景" FontSize="19" FontWeight="Bold"
                                VerticalAlignment="Center" Margin="28,0,0,0" />
-                    <Button Style="{StaticResource CloseTitleBarButton}"
+                    <Button Style="{StaticResource DialogCloseButton}"
                             HorizontalAlignment="Right" VerticalAlignment="Top"
                             Width="44" Height="42" Click="OnCloseClick" ToolTip="关闭">
                         <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="11" />
@@ -150,119 +151,58 @@
                               controls:ScrollFadeBehavior.Enabled="True"
                               Margin="28,2,28,0" Padding="0,0,8,8">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionCaption}" Text="素材目录" />
-
-                        <Border Style="{StaticResource SettingCard}">
-                            <StackPanel>
-                                <StackPanel Margin="0,13">
-                                    <TextBlock Style="{StaticResource SettingLabel}" Text="图片目录" />
-                                    <TextBlock Style="{StaticResource SettingDesc}"
-                                               Text="目录中的 JPG / PNG / BMP / GIF 会轮播展示，每次启动随机挑选一张。" />
-                                    <Grid Margin="0,9,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="8" />
-                                            <ColumnDefinition Width="40" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="ImageDirectoryBox" Style="{StaticResource InputTextBox}" />
-                                        <Button Grid.Column="2" Style="{StaticResource IconButton}"
-                                                Width="40" Height="40" VerticalAlignment="Center"
-                                                Background="#1A1E15" BorderBrush="#303626" BorderThickness="1"
-                                                Click="OnBrowseImageDirectory" ToolTip="选择图片目录">
-                                            <Path Data="{StaticResource FolderGeometry}" Width="18" Height="18"
-                                                  Stretch="Uniform" Stroke="#C9CCBA" StrokeThickness="1.25"
-                                                  StrokeLineJoin="Round" HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center" />
-                                        </Button>
-                                    </Grid>
-                                </StackPanel>
-
-                                <Border Height="1" Background="#282D20" />
-
-                                <StackPanel Margin="0,13">
-                                    <TextBlock Style="{StaticResource SettingLabel}" Text="视频目录" />
-                                    <TextBlock Style="{StaticResource SettingDesc}"
-                                               Text="视频优先于图片播放，每次启动随机挑选一个；目录为空时使用图片背景。" />
-                                    <Grid Margin="0,9,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="8" />
-                                            <ColumnDefinition Width="40" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="VideoDirectoryBox" Style="{StaticResource InputTextBox}" />
-                                        <Button Grid.Column="2" Style="{StaticResource IconButton}"
-                                                Width="40" Height="40" VerticalAlignment="Center"
-                                                Background="#1A1E15" BorderBrush="#303626" BorderThickness="1"
-                                                Click="OnBrowseVideoDirectory" ToolTip="选择视频目录">
-                                            <Path Data="{StaticResource FolderGeometry}" Width="18" Height="18"
-                                                  Stretch="Uniform" Stroke="#C9CCBA" StrokeThickness="1.25"
-                                                  StrokeLineJoin="Round" HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center" />
-                                        </Button>
-                                    </Grid>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock Style="{StaticResource SectionCaption}" Text="显示" Margin="2,22,0,8" />
+                        <TextBlock Style="{StaticResource SectionCaption}" Text="背景" />
 
                         <Border Style="{StaticResource SettingCard}">
                             <StackPanel>
                                 <Grid Margin="0,14">
                                     <StackPanel>
+                                        <TextBlock Style="{StaticResource SettingLabel}" Text="背景来源" />
+                                        <TextBlock Style="{StaticResource SettingDesc}"
+                                                   Text="主视觉背景直接使用当前游戏的封面；鼠标在主视觉上滚动可以切换游戏。" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Height="1" Background="#2A2925" />
+
+                                <Grid Margin="0,14">
+                                    <StackPanel>
                                         <TextBlock Style="{StaticResource SettingLabel}" Text="显示方式" />
                                         <TextBlock Style="{StaticResource SettingDesc}"
-                                                   Text="背景铺满主视觉区域的方式。" />
+                                                   Text="封面铺满主视觉区域的方式。" />
                                     </StackPanel>
                                     <ComboBox x:Name="DisplayModeCombo" Style="{StaticResource DarkComboBox}"
                                               Width="156" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <ComboBoxItem Content="填充" />
                                         <ComboBoxItem Content="适应" />
-                                        <ComboBoxItem Content="拉伸" />
-                                        <ComboBoxItem Content="平铺" />
                                     </ComboBox>
                                 </Grid>
+                            </StackPanel>
+                        </Border>
 
-                                <Border Height="1" Background="#282D20" />
+                        <TextBlock Style="{StaticResource SectionCaption}" Text="配色" Margin="2,22,0,8" />
 
-                                <Grid Margin="0,14">
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource SettingLabel}" Text="轮换时间" />
-                                        <TextBlock Style="{StaticResource SettingDesc}"
-                                                   Text="背景图片和视频的切换间隔；视频较短时会循环播放到该时间。" />
-                                    </StackPanel>
-                                    <ComboBox x:Name="RotationCombo" Style="{StaticResource DarkComboBox}"
-                                              Width="156" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                        <ComboBoxItem Content="3 分钟" Tag="180" />
-                                        <ComboBoxItem Content="5 分钟" Tag="300" />
-                                        <ComboBoxItem Content="10 分钟" Tag="600" />
-                                    </ComboBox>
-                                </Grid>
-
-                                <Border Height="1" Background="#282D20" />
-
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
                                 <Grid Margin="0,14">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource SettingLabel}" Text="动态配色" />
                                         <TextBlock Style="{StaticResource SettingDesc}"
-                                                   Text="窗口高亮色跟随当前背景图的主色变化。" />
+                                                   Text="从当前游戏封面提取主色，切换封面后延迟两秒更新。" />
                                     </StackPanel>
                                     <ToggleButton x:Name="DynamicColorToggle" Style="{StaticResource ToggleSwitch}"
-                                                  HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                  HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                  Checked="OnDynamicColorChanged" Unchecked="OnDynamicColorChanged" />
                                 </Grid>
 
-                                <Border Height="1" Background="#282D20" />
+                                <Border Height="1" Background="#2A2925" />
 
-                                <Grid Margin="0,14">
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource SettingLabel}"
-                                                   Text="窗口失去焦点时暂停播放" />
-                                        <TextBlock Style="{StaticResource SettingDesc}"
-                                                   Text="暂停视频解码，窗口重新获得焦点后继续播放。" />
-                                    </StackPanel>
-                                    <ToggleButton x:Name="PauseToggle" Style="{StaticResource ToggleSwitch}"
-                                                  HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                </Grid>
+                                <StackPanel Margin="0,14">
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="固定高亮色" />
+                                    <TextBlock x:Name="AccentHint" Style="{StaticResource SettingDesc}"
+                                               Text="关闭动态配色后，窗口高亮色固定使用这里的颜色。" />
+                                    <WrapPanel x:Name="AccentPalette" Margin="0,10,0,0" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 
@@ -270,7 +210,6 @@
                                    Text="背景只影响顶部主视觉；内容区保持深色，避免卡片和文字看不清。" />
                     </StackPanel>
                 </ScrollViewer>
-
                 <!-- 版本页 -->
                 <Grid x:Name="VersionsPanel" Grid.Row="1" Visibility="Collapsed" Margin="28,2,28,0">
                     <Grid.RowDefinitions>
@@ -295,8 +234,8 @@
                                   Padding="0,0,8,8">
                         <StackPanel>
                             <StackPanel x:Name="VersionsListPanel" />
-                            <Border x:Name="VersionsEmptyPanel" Background="#141710"
-                                    BorderBrush="#2C3223" BorderThickness="1" CornerRadius="9"
+                            <Border x:Name="VersionsEmptyPanel" Background="#161514"
+                                    BorderBrush="#2E2D28" BorderThickness="1" CornerRadius="9"
                                     Padding="26" Visibility="Collapsed">
                                 <StackPanel HorizontalAlignment="Center">
                                     <TextBlock Text="&#xE8FD;" FontFamily="{StaticResource IconFont}"
@@ -315,7 +254,7 @@
 
                 <!-- 底部 -->
                 <Border Grid.Row="2" BorderBrush="#272D1F" BorderThickness="0,1,0,0"
-                        Background="#11140D" Padding="28,0">
+                        Background="#131312" Padding="28,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

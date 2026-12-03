@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using GameLibrary.Models;
 using GameLibrary.Services;
 using Microsoft.Win32;
@@ -72,8 +73,27 @@ public partial class AddGameDialog : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        // 居中定位发生在 Loaded 之后，延后一轮再收进工作区（避免高 DPI 下底部按钮被挤出屏幕），
+        // 位置定下来之后再取景做磨砂，否则会截到错的区域。
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+        {
+            ClampToWorkArea();
+            FrostedPanel.ClipContent(ContentRoot, 13);
+            FrostedPanel.Apply(this, Panel, 14, 0xA0);
+            Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(140)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        }));
+
         NameBox.Focus();
         NameBox.SelectAll();
+    }
+
+    private void ClampToWorkArea()
+    {
+        var area = SystemParameters.WorkArea;
+        Width = Math.Min(Width, area.Width - 16);
+        Height = Math.Min(Height, area.Height - 16);
+        Left = Math.Clamp(Left, area.Left + 8, Math.Max(area.Left + 8, area.Right - Width - 8));
+        Top = Math.Clamp(Top, area.Top + 8, Math.Max(area.Top + 8, area.Bottom - Height - 8));
     }
 
     private void OnNameChanged(object sender, TextChangedEventArgs e)
@@ -156,12 +176,6 @@ public partial class AddGameDialog : Window
         }
     }
 
-    private void OnClearSingleExecutable(object sender, RoutedEventArgs e)
-    {
-        SingleExecutableBox.Text = "";
-        SingleExecutableBox.Focus();
-    }
-
     // =====================================================================
     // 封面
     // =====================================================================
@@ -177,9 +191,18 @@ public partial class AddGameDialog : Window
         };
         if (dialog.ShowDialog(this) != true) return;
 
-        _newCoverSource = dialog.FileName;
+        // 选好图片后先进裁剪窗，按 16:9 裁出封面；也可以选「使用原图」跳过。
+        var crop = new CoverCropDialog(dialog.FileName) { Owner = this };
+        if (crop.ShowDialog() != true) return;
+
+        var coverSource = crop.UseOriginalImage || crop.CroppedPath == null
+            ? dialog.FileName
+            : crop.CroppedPath;
+
+        TryDeleteCropTemp(_newCoverSource);
+        _newCoverSource = coverSource;
         _coverRemoved = false;
-        _previewCoverPath = dialog.FileName;
+        _previewCoverPath = coverSource;
         CoverPreview.ImagePath = _previewCoverPath;
         RemoveCoverButton.Visibility = Visibility.Visible;
         ClearError();
@@ -187,6 +210,7 @@ public partial class AddGameDialog : Window
 
     private void OnRemoveCoverClick(object sender, RoutedEventArgs e)
     {
+        TryDeleteCropTemp(_newCoverSource);
         _newCoverSource = null;
         _coverRemoved = true;
         _previewCoverPath = null;
@@ -211,6 +235,7 @@ public partial class AddGameDialog : Window
             if (_newCoverSource != null)
             {
                 var fileName = _store.ImportCover(result.Id, _newCoverSource);
+                TryDeleteCropTemp(_newCoverSource);
                 if (!string.IsNullOrWhiteSpace(_original?.CoverFile) &&
                     !string.Equals(_original.CoverFile, fileName, StringComparison.OrdinalIgnoreCase))
                 {
@@ -400,6 +425,33 @@ public partial class AddGameDialog : Window
         {
             OnSubmitClick(sender, e);
             e.Handled = true;
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        // 裁剪出来的临时文件只在提交时被导入；没提交就关窗时清掉，避免留下垃圾。
+        TryDeleteCropTemp(_newCoverSource);
+        base.OnClosed(e);
+    }
+
+    /// <summary>判断路径是否落在裁剪窗口使用的临时目录里。</summary>
+    private static bool IsCropTemp(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        var tempDirectory = Path.Combine(AppPaths.DataDirectory, "crop-tmp");
+        return path!.StartsWith(tempDirectory, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void TryDeleteCropTemp(string? path)
+    {
+        try
+        {
+            if (IsCropTemp(path) && File.Exists(path)) File.Delete(path);
+        }
+        catch
+        {
+            // 临时文件删不掉不影响主流程。
         }
     }
 }

@@ -39,6 +39,10 @@ public sealed class ArtworkView : FrameworkElement
         nameof(IsHero), typeof(bool), typeof(ArtworkView),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualChanged));
 
+    public static readonly DependencyProperty ImageStretchProperty = DependencyProperty.Register(
+        nameof(ImageStretch), typeof(Stretch), typeof(ArtworkView),
+        new FrameworkPropertyMetadata(Stretch.UniformToFill, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualChanged));
+
     public string GameName
     {
         get => (string)GetValue(GameNameProperty);
@@ -75,6 +79,13 @@ public sealed class ArtworkView : FrameworkElement
         set => SetValue(IsHeroProperty, value);
     }
 
+    /// <summary>封面在主视觉里的铺放方式：填充会裁掉边缘，适应会留出黑边。</summary>
+    public Stretch ImageStretch
+    {
+        get => (Stretch)GetValue(ImageStretchProperty);
+        set => SetValue(ImageStretchProperty, value);
+    }
+
     public ArtworkView()
     {
         IsHitTestVisible = false;
@@ -100,7 +111,8 @@ public sealed class ArtworkView : FrameworkElement
 
             if (image != null)
             {
-                DrawImageCover(dc, rect, image);
+                if (ImageStretch == Stretch.Uniform) DrawImageFit(dc, rect, image);
+                else DrawImageCover(dc, rect, image);
             }
             else
             {
@@ -164,7 +176,32 @@ public sealed class ArtworkView : FrameworkElement
             drawWidth,
             drawHeight);
         dc.DrawImage(image, destination);
+        DrawImageShade(dc, rect);
+    }
 
+    /// <summary>“适应”模式：整张封面完整显示，多出来的地方用背景色留边。</summary>
+    private static void DrawImageFit(DrawingContext dc, Rect rect, ImageSource image)
+    {
+        dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x0B, 0x0D, 0x08)), null, rect);
+
+        var sourceWidth = image.Width;
+        var sourceHeight = image.Height;
+        if (sourceWidth <= 0 || sourceHeight <= 0) return;
+
+        var scale = Math.Min(rect.Width / sourceWidth, rect.Height / sourceHeight);
+        var drawWidth = sourceWidth * scale;
+        var drawHeight = sourceHeight * scale;
+        var destination = new Rect(
+            rect.Left + (rect.Width - drawWidth) / 2,
+            rect.Top + (rect.Height - drawHeight) / 2,
+            drawWidth,
+            drawHeight);
+        dc.DrawImage(image, destination);
+        DrawImageShade(dc, rect);
+    }
+
+    private static void DrawImageShade(DrawingContext dc, Rect rect)
+    {
         var shade = new LinearGradientBrush
         {
             StartPoint = new Point(0.5, 0.55),

@@ -5,7 +5,7 @@ using GameLibrary.Models;
 
 namespace GameLibrary.Services;
 
-public sealed record LaunchResult(bool Success, string? Executable, string Message);
+public sealed record LaunchResult(bool Success, string? Executable, string Message, Process? Process = null);
 
 public static class GameLauncher
 {
@@ -19,21 +19,15 @@ public static class GameLauncher
             return new(false, null, $"目录不存在：\n{directory}\n\n请检查游戏是否被移动，或编辑该游戏重新选择目录。");
 
         var configured = game.ExecutableFor(server);
-        string? executable;
-        if (!string.IsNullOrWhiteSpace(configured))
-        {
-            executable = ExecutableLocator.ResolveConfigured(directory, configured);
-            if (executable == null)
-                return new(false, null, $"指定的启动程序不存在：\n{configured}\n\n请编辑该游戏重新指定启动程序。");
-        }
-        else
-        {
-            executable = ExecutableLocator.FindBest(directory, game.Name, server);
-            if (executable == null)
-                return new(false, null,
-                    $"没有在目录中找到可启动的 .exe / .bat / .cmd 文件：\n{directory}\n\n" +
-                    "请编辑该游戏，在“启动程序”中手动选择。");
-        }
+        if (string.IsNullOrWhiteSpace(configured))
+            return new(false, null,
+                server
+                    ? "还没有设置服务端启动程序。\n\n请编辑该游戏，在“服务端启动程序”里选择要运行的 exe / bat。"
+                    : "还没有设置启动程序。\n\n请编辑该游戏，在“启动程序”里选择要运行的 exe / bat。");
+
+        var executable = ExecutableLocator.ResolveConfigured(directory, configured);
+        if (executable == null)
+            return new(false, null, $"指定的启动程序不存在：\n{configured}\n\n请编辑该游戏重新指定启动程序。");
 
         try
         {
@@ -48,9 +42,9 @@ public static class GameLauncher
             var arguments = server ? "" : game.Arguments;
             if (!string.IsNullOrWhiteSpace(arguments)) startInfo.Arguments = arguments.Trim();
 
-            Process.Start(startInfo);
+            var process = Process.Start(startInfo);
             var action = server ? "正在启动后台服务" : "正在启动游戏";
-            return new(true, executable, $"{action} · {Path.GetFileName(executable)}");
+            return new(true, executable, $"{action} · {Path.GetFileName(executable)}", process);
         }
         catch (Win32Exception ex)
         {
