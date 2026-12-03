@@ -103,7 +103,19 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $assets = Get-ChildItem .\release\*.zip | ForEach-Object { $_.FullName }
-          gh release create $tag $assets `
-            --title "GameLibrary $tag" `
-            --generate-notes `
-            --verify-tag
+
+          # Release 可能已经存在（例如手动创建过，或同一个 tag 重跑），
+          # 这时不能再用 release create，改成上传并覆盖同名产物。
+          $existing = gh release view $tag --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0 -and $existing) {
+            Write-Host "Release $tag 已存在，改为上传并覆盖同名产物。"
+            gh release upload $tag $assets --clobber
+            if ($LASTEXITCODE -ne 0) { throw "上传产物失败：$tag" }
+          }
+          else {
+            gh release create $tag $assets `
+              --title "GameLibrary $tag" `
+              --generate-notes `
+              --verify-tag
+            if ($LASTEXITCODE -ne 0) { throw "创建 Release 失败：$tag" }
+          }
