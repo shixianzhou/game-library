@@ -205,8 +205,8 @@ public partial class SettingsWindow : Window
         {
             var row = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(0x15, 0x18, 0x10)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x2C, 0x32, 0x23)),
+                Background = new SolidColorBrush(Color.FromArgb(0xB3, 0x17, 0x16, 0x14)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0x2E, 0x2D, 0x28)),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10),
@@ -225,12 +225,13 @@ public partial class SettingsWindow : Window
                 Height = 42,
                 CornerRadius = new CornerRadius(6),
                 ClipToBounds = true,
-                Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x0D, 0x08)),
+                Background = new SolidColorBrush(Color.FromRgb(0x0F, 0x0F, 0x0D)),
                 Child = new ArtworkView
                 {
                     GameName = game.Name,
                     SeedText = game.Id.ToString(),
                     ImagePath = game.CoverPathResolved,
+                    DecodeWidth = 160,
                     CornerRadius = 6,
                 },
             };

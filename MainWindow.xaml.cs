@@ -43,6 +43,9 @@ public partial class MainWindow : Window
     private WindowState _lastWindowState = WindowState.Normal;
     private bool _applyingWindowedSize;
 
+    /// <summary>页面左右留白，随窗口宽度等比缩放。</summary>
+    private double _pagePadding = -1;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -60,10 +63,12 @@ public partial class MainWindow : Window
         _data = _store.Load(out _loadWarning);
         if (_data.Window.Width >= MinWidth && _data.Window.Height >= MinHeight)
         {
-            // 旧配置里的小窗口不把新版压回“迷你”尺寸；只允许用户保存更大的尺寸。
-            Width = Math.Min(Math.Max(_data.Window.Width, comfortableWidth), Math.Max(MinWidth, work.Width - 20));
-            var comfortableHeight = Math.Min(850, preferredHeight);
-            Height = Math.Min(preferredHeight, Math.Max(_data.Window.Height, comfortableHeight));
+            // 记住用户上次调的窗口尺寸：只要放得进当前工作区就直接用，
+            // 不再抬回“舒适尺寸”，只做防止跑出屏幕的上限收敛。
+            var maxWidth = Math.Max(MinWidth, work.Width - 20);
+            var maxHeight = Math.Max(MinHeight, work.Height - 20);
+            Width = Math.Clamp(_data.Window.Width, MinWidth, maxWidth);
+            Height = Math.Clamp(_data.Window.Height, MinHeight, maxHeight);
         }
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         _windowedWidth = Width;
@@ -88,6 +93,7 @@ public partial class MainWindow : Window
         _lastWindowState = WindowState;
         AppVersionText.Text = AppVersion.Display;
         UpdateMaximizeGlyph();
+        UpdatePagePadding();
         RefreshAll();
         ApplyBackgroundSettings(applyAccentNow: true);
 
@@ -232,15 +238,18 @@ public partial class MainWindow : Window
             : $"最近启动 · {latest.Name} · {latest.LastPlayedLabel}";
     }
 
+    /// <summary>轮播组里显示的游戏：按最近启动排序，最多 RailCapacity() 个。</summary>
+    private List<GameEntry> RailGames()
+        => _data.Games
+            .OrderByDescending(g => g.LastPlayedAt ?? DateTimeOffset.MinValue)
+            .ThenBy(g => g.AddedAt)
+            .Take(RailCapacity())
+            .ToList();
+
     private void RefreshRail()
     {
         RailPanel.Children.Clear();
-        var capacity = RailCapacity();
-        var games = _data.Games
-            .OrderByDescending(g => g.LastPlayedAt ?? DateTimeOffset.MinValue)
-            .ThenBy(g => g.AddedAt)
-            .Take(capacity)
-            .ToList();
+        var games = RailGames();
 
         foreach (var game in games)
         {
@@ -258,11 +267,13 @@ public partial class MainWindow : Window
                     : new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)),
                 Background = new SolidColorBrush(Color.FromArgb(0x66, 0, 0, 0)),
                 ClipToBounds = true,
+                HorizontalAlignment = HorizontalAlignment.Right,
                 Child = new ArtworkView
                 {
                     GameName = game.Name,
                     SeedText = game.Id.ToString(),
                     ImagePath = game.CoverPathResolved,
+                    DecodeWidth = 160,
                     CornerRadius = selected ? 8 : 9,
                 },
             };
@@ -273,6 +284,7 @@ public partial class MainWindow : Window
                 Width = 72,
                 Height = 74,
                 Padding = new Thickness(0),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Margin = new Thickness(0, 2, 0, 2),
                 Content = border,
                 ToolTip = game.Name,
@@ -727,10 +739,8 @@ public partial class MainWindow : Window
         if (!_loaded || e.Delta == 0) return;
         e.Handled = true;
 
-        var games = _data.Games
-            .OrderByDescending(g => g.LastPlayedAt ?? DateTimeOffset.MinValue)
-            .ThenBy(g => g.AddedAt)
-            .ToList();
+        // 只在轮播组（右侧缩略图）内部循环，不跨到列表里其他游戏。
+        var games = RailGames();
         if (games.Count == 0) return;
 
         var index = games.FindIndex(g => g.Id == _featured?.Id);
@@ -898,8 +908,33 @@ public partial class MainWindow : Window
         UpdateMaximizeGlyph();
     }
 
+    /// <summary>
+    /// 主视觉文字、列表标题、卡片区的左右留白按窗口宽度等比缩放：
+    /// 宽窗口最多 64px，窄窗口收到 24px，避免小窗口时两侧显得太空。
+    /// </summary>
+    private void UpdatePagePadding()
+    {
+        var width = ActualWidth > 0 ? ActualWidth : Width;
+        if (width <= 0) return;
+
+        var pad = Math.Clamp(Math.Round(width * 0.032), 20, 56);
+        if (Math.Abs(pad - _pagePadding) < 0.5) return;
+        _pagePadding = pad;
+
+        // 原布局是「左边 56 / 右边 96」，右侧多出来的 40px 留给缩略图栏。
+        var heroRight = pad + 40;
+        HeroGamePanel.Margin = new Thickness(pad, 0, heroRight, 46);
+        HeroEmptyPanel.Margin = new Thickness(pad, 0, heroRight, 48);
+        GamesHeader.Margin = new Thickness(pad, _heroCollapsed ? 74 : 18, pad, 0);
+        GamesScroll.Margin = new Thickness(pad, 16, Math.Max(16, pad - 4), 0);
+        EmptyPanel.Margin = new Thickness(pad, 16, pad, 26);
+        // 缩略图栏和最右侧卡片对齐：卡片右留白是 pad-4，缩略图栏用同一数值。
+        RailPanel.Margin = new Thickness(0, 78, Math.Max(16, pad - 4), 0);
+    }
+
     private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        UpdatePagePadding();
         if (!_loaded || _applyingWindowedSize || WindowState != WindowState.Normal) return;
         _windowedWidth = ActualWidth;
         _windowedHeight = ActualHeight;
@@ -943,7 +978,11 @@ public partial class MainWindow : Window
         _toastTimer.Stop();
         _accentTimer.Stop();
 
-        var bounds = RestoreBounds;
+        // 最大化时 RestoreBounds 才是用户调过的那份尺寸；普通状态下直接用实际尺寸，
+        // 这样无论是拖动边框还是被系统改过尺寸，都能记下来。
+        var bounds = WindowState == WindowState.Maximized
+            ? RestoreBounds
+            : new Rect(Left, Top, ActualWidth, ActualHeight);
         if (bounds.Width >= MinWidth && bounds.Height >= MinHeight)
         {
             _data.Window.Width = bounds.Width;
@@ -982,7 +1021,7 @@ public partial class MainWindow : Window
         var duration = TimeSpan.FromMilliseconds(collapse ? 320 : 380);
         var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
         var heroTo = new GridLength(collapse ? 0 : 1.08, GridUnitType.Star);
-        var headerMargin = new Thickness(56, collapse ? 74 : 18, 56, 0);
+        var headerMargin = new Thickness(_pagePadding, collapse ? 74 : 18, _pagePadding, 0);
 
         _heroAnimating = true;
 

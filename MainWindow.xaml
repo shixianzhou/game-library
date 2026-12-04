@@ -38,6 +38,7 @@
               PreviewMouseWheel="OnHeroMouseWheel">
             <controls:ArtworkView x:Name="HeroArtwork"
                                   IsHero="True"
+                                  DecodeWidth="1920"
                                   GameName="游戏库"
                                   SeedText="library-default" />
 
@@ -306,7 +307,6 @@
                                     <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="12" />
                                 </MenuItem.Icon>
                             </MenuItem>
-                            <Separator />
                             <MenuItem Header="数据目录" Click="OnMenuOpenData">
                                 <MenuItem.Icon>
                                     <Path Data="{StaticResource FolderGeometry}" Width="14" Height="14"

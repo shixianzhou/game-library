@@ -39,6 +39,10 @@ public sealed class ArtworkView : FrameworkElement
         nameof(IsHero), typeof(bool), typeof(ArtworkView),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualChanged));
 
+    public static readonly DependencyProperty DecodeWidthProperty = DependencyProperty.Register(
+        nameof(DecodeWidth), typeof(int), typeof(ArtworkView),
+        new FrameworkPropertyMetadata(1600, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualChanged));
+
     public static readonly DependencyProperty ImageStretchProperty = DependencyProperty.Register(
         nameof(ImageStretch), typeof(Stretch), typeof(ArtworkView),
         new FrameworkPropertyMetadata(Stretch.UniformToFill, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualChanged));
@@ -79,6 +83,16 @@ public sealed class ArtworkView : FrameworkElement
         set => SetValue(IsHeroProperty, value);
     }
 
+    /// <summary>
+    /// 解码宽度（像素）。卡片、缩略图和主视觉的显示尺寸差很多，
+    /// 按用途分别解码，避免每张封面都按 1600 宽解码白占内存。
+    /// </summary>
+    public int DecodeWidth
+    {
+        get => (int)GetValue(DecodeWidthProperty);
+        set => SetValue(DecodeWidthProperty, value);
+    }
+
     /// <summary>封面在主视觉里的铺放方式：填充会裁掉边缘，适应会留出黑边。</summary>
     public Stretch ImageStretch
     {
@@ -106,7 +120,7 @@ public sealed class ArtworkView : FrameworkElement
         dc.PushClip(clip);
         try
         {
-            var image = TryLoadImage(ImagePath);
+            var image = TryLoadImage(ImagePath, DecodeWidth);
             var seed = StableHash((SeedText ?? "") + "|" + (GameName ?? ""));
 
             if (image != null)
@@ -212,30 +226,32 @@ public sealed class ArtworkView : FrameworkElement
         dc.DrawRectangle(shade, null, rect);
     }
 
-    private static ImageSource? TryLoadImage(string? path)
+    private static ImageSource? TryLoadImage(string? path, int decodeWidth)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
         try
         {
             if (!File.Exists(path)) return null;
+            var width = decodeWidth > 0 ? decodeWidth : 1600;
+            var cacheKey = width + "|" + path;
             lock (CacheGate)
             {
-                if (ImageCache.TryGetValue(path, out var cached)) return cached;
+                if (ImageCache.TryGetValue(cacheKey, out var cached)) return cached;
             }
 
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-            bitmap.DecodePixelWidth = 1600;
+            bitmap.DecodePixelWidth = width;
             bitmap.UriSource = new Uri(path, UriKind.Absolute);
             bitmap.EndInit();
             bitmap.Freeze();
 
             lock (CacheGate)
             {
-                if (ImageCache.Count > 64) ImageCache.Clear();
-                ImageCache[path] = bitmap;
+                if (ImageCache.Count > 48) ImageCache.Clear();
+                ImageCache[cacheKey] = bitmap;
             }
             return bitmap;
         }

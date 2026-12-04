@@ -25,6 +25,7 @@
                                       GameName="{Binding Name}"
                                       SeedText="{Binding Id}"
                                       ImagePath="{Binding CoverPathResolved}"
+                                      DecodeWidth="720"
                                       TopCornerRadius="10" />
 
                 <Border x:Name="MissingBadge"
@@ -206,7 +207,6 @@
                         <TextBlock Text="&#xE718;" FontFamily="{StaticResource IconFont}" FontSize="12" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <Separator />
                 <MenuItem Header="启动游戏" Click="OnMenuLaunch">
                     <MenuItem.Icon>
                         <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="12" />
@@ -217,7 +217,6 @@
                         <TextBlock Text="&#xE7B8;" FontFamily="{StaticResource IconFont}" FontSize="12" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <Separator />
                 <MenuItem Header="编辑信息" Click="OnMenuEdit">
                     <MenuItem.Icon>
                         <TextBlock Text="&#xE70F;" FontFamily="{StaticResource IconFont}" FontSize="12" />
@@ -231,7 +230,6 @@
                               VerticalAlignment="Center" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <Separator />
                 <MenuItem Header="移除游戏" Click="OnMenuDelete" Foreground="#E37B72">
                     <MenuItem.Icon>
                         <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="#E37B72" />

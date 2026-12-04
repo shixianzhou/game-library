@@ -14,7 +14,7 @@
         Loaded="OnLoaded">
     <Window.Resources>
         <Style x:Key="SectionCard" TargetType="{x:Type Border}">
-            <Setter Property="Background" Value="#171614" />
+            <Setter Property="Background" Value="#B3171614" />
             <Setter Property="BorderBrush" Value="#2E2D28" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="10" />
@@ -147,7 +147,7 @@
                                 <TextBlock Style="{StaticResource FieldLabel}" Text="封面图（可选）" />
                                 <Border Width="196" Height="118" CornerRadius="8" ClipToBounds="True"
                                         Background="#0F0F0D" BorderBrush="#35342E" BorderThickness="1">
-                                    <controls:ArtworkView x:Name="CoverPreview" CornerRadius="8" />
+                                    <controls:ArtworkView x:Name="CoverPreview" CornerRadius="8" DecodeWidth="520" />
                                 </Border>
                                 <StackPanel Orientation="Horizontal" Margin="5,9,0,0">
                                     <Button Style="{StaticResource SecondaryButton}" Content="选择图片"
@@ -232,7 +232,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
 
-                                <Border Background="#141413" BorderBrush="#2C2B27" BorderThickness="1"
+                                <Border Background="#BD141413" BorderBrush="#2C2B27" BorderThickness="1"
                                         CornerRadius="8" Padding="13">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal">
@@ -277,7 +277,7 @@
                                     </StackPanel>
                                 </Border>
 
-                                <Border Grid.Column="2" Background="#141413" BorderBrush="#2C2B27"
+                                <Border Grid.Column="2" Background="#BD141413" BorderBrush="#2C2B27"
                                         BorderThickness="1" CornerRadius="8" Padding="13">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal">
