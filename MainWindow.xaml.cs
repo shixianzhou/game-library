@@ -46,9 +46,13 @@ public partial class MainWindow : Window
     /// <summary>页面左右留白，随窗口宽度等比缩放。</summary>
     private double _pagePadding = -1;
 
+    /// <summary>当前搜索词（已 Trim），为空表示不过滤。</summary>
+    private string _searchText = string.Empty;
+
     public MainWindow()
     {
         InitializeComponent();
+        UpdateSearchChrome();
         _toastTimer.Tick += OnToastTick;
         _accentTimer.Tick += OnAccentTimerTick;
         Hero.SizeChanged += OnHeroSizeChanged;
@@ -207,7 +211,9 @@ public partial class MainWindow : Window
     private void RefreshCards()
     {
         GamesPanel.Children.Clear();
+        var searching = _searchText.Length > 0;
         var ordered = _data.Games
+            .Where(g => !searching || MatchesSearch(g, _searchText))
             .OrderByDescending(g => g.Pinned)
             .ThenByDescending(g => g.PinOrder)
             .ThenBy(g => g.AddedAt)
@@ -227,7 +233,20 @@ public partial class MainWindow : Window
         var hasGames = ordered.Count > 0;
         GamesScroll.Visibility = hasGames ? Visibility.Visible : Visibility.Collapsed;
         EmptyPanel.Visibility = hasGames ? Visibility.Collapsed : Visibility.Visible;
-        GameCountText.Text = ordered.Count.ToString();
+        if (!hasGames)
+        {
+            // 库里有游戏、只是没搜到，跟「库是空的」要给不同引导。
+            var noMatch = searching && _data.Games.Count > 0;
+            EmptyIcon.Text = noMatch ? "\uE721" : "\uE710";
+            EmptyTitle.Text = noMatch ? "没有找到匹配的游戏" : "游戏库还是空的";
+            EmptyDesc.Text = noMatch
+                ? $"没有与「{_searchText}」匹配的游戏，换个关键词试试。"
+                : "点击这里添加第一款游戏，之后所有启动都在一个地方。";
+            EmptyAddButton.Visibility = noMatch ? Visibility.Collapsed : Visibility.Visible;
+        }
+        GameCountText.Text = searching
+            ? $"{ordered.Count}/{_data.Games.Count}"
+            : ordered.Count.ToString();
 
         var latest = _data.Games
             .Where(g => g.LastPlayedAt.HasValue)
@@ -237,6 +256,51 @@ public partial class MainWindow : Window
             ? (hasGames ? "还没有启动过游戏" : "从一款游戏开始")
             : $"最近启动 · {latest.Name} · {latest.LastPlayedLabel}";
     }
+
+    /// <summary>搜索匹配：名称、重点、作者、版本、描述任意命中即可。</summary>
+    private static bool MatchesSearch(GameEntry game, string query)
+    {
+        const StringComparison cmp = StringComparison.OrdinalIgnoreCase;
+        return game.Name.Contains(query, cmp)
+            || game.Highlight.Contains(query, cmp)
+            || game.Author.Contains(query, cmp)
+            || game.Version.Contains(query, cmp)
+            || game.DescriptionText.Contains(query, cmp);
+    }
+
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        _searchText = SearchBox.Text.Trim();
+        UpdateSearchChrome();
+        if (!_loaded) return;
+        RefreshCards();
+        GamesScroll.ScrollToTop();
+    }
+
+    private void OnSearchKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            ClearSearch();
+            e.Handled = true;
+        }
+    }
+
+    private void OnSearchClearClick(object sender, RoutedEventArgs e) => ClearSearch();
+
+    private void ClearSearch()
+    {
+        SearchBox.Text = string.Empty;
+        SearchBox.Focus();
+    }
+
+    private void UpdateSearchChrome()
+    {
+        var empty = SearchBox.Text.Length == 0;
+        SearchPlaceholder.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        SearchClearButton.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+    }
+
 
     /// <summary>轮播组里显示的游戏：按最近启动排序，最多 RailCapacity() 个。</summary>
     private List<GameEntry> RailGames()
@@ -447,6 +511,11 @@ public partial class MainWindow : Window
 
         _data.Games.Add(dialog.Result);
         SaveLibrary();
+        // 正在搜索时新加的游戏可能不在结果里，清掉搜索让新卡片可见。
+        if (_searchText.Length > 0 && !MatchesSearch(dialog.Result, _searchText))
+        {
+            SearchBox.Text = string.Empty;
+        }
         RefreshAll();
         ShowToast($"已添加「{dialog.Result.Name}」");
     }

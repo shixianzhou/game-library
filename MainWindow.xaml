@@ -206,6 +206,12 @@
             </Rectangle>
 
             <Grid x:Name="GamesHeader" Background="{StaticResource BgBrush}" Margin="56,18,56,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="全部游戏" FontSize="22" FontWeight="Bold" />
                     <Border Background="#1D2117" BorderBrush="#2E3425" BorderThickness="1"
@@ -217,7 +223,26 @@
                                    Foreground="{DynamicResource AppAccentBrush}" FontWeight="SemiBold" />
                     </Border>
                 </StackPanel>
-                <TextBlock x:Name="LibraryMetaText" HorizontalAlignment="Right" VerticalAlignment="Center"
+
+                <Grid Grid.Column="1" x:Name="SearchHost" Width="230" Margin="18,0,12,0"
+                      HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <TextBox x:Name="SearchBox" Style="{StaticResource InputTextBox}" Height="30"
+                             FontSize="12.5" Padding="28,0,28,0"
+                             TextChanged="OnSearchTextChanged" KeyDown="OnSearchKeyDown" />
+                    <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13"
+                               Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"
+                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" />
+                    <TextBlock x:Name="SearchPlaceholder" Text="搜索游戏" FontSize="12.5"
+                               Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"
+                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="28,0,24,0" />
+                    <Button x:Name="SearchClearButton" Style="{StaticResource IconButton}"
+                            Width="22" Height="22" FontSize="11" FontFamily="{StaticResource IconFont}"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
+                            Visibility="Collapsed" ToolTip="清空搜索"
+                            Content="&#xE711;" Click="OnSearchClearClick" />
+                </Grid>
+
+                <TextBlock x:Name="LibraryMetaText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
                            FontSize="11.5" Foreground="{StaticResource MutedBrush}" />
             </Grid>
 
@@ -234,15 +259,15 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="58" Height="58" CornerRadius="29" Background="#1E2317"
                                 BorderBrush="#3A4230" BorderThickness="1" HorizontalAlignment="Center">
-                            <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="22"
+                            <TextBlock x:Name="EmptyIcon" Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="22"
                                        Foreground="#8FA46A" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
-                        <TextBlock Text="游戏库还是空的" FontSize="18" FontWeight="Bold"
+                        <TextBlock x:Name="EmptyTitle" Text="游戏库还是空的" FontSize="18" FontWeight="Bold"
                                    HorizontalAlignment="Center" Margin="0,16,0,0" />
-                        <TextBlock Text="点击这里添加第一款游戏，之后所有启动都在一个地方。"
+                        <TextBlock x:Name="EmptyDesc" Text="点击这里添加第一款游戏，之后所有启动都在一个地方。"
                                    FontSize="12" Foreground="{StaticResource MutedBrush}"
                                    HorizontalAlignment="Center" Margin="0,8,0,0" />
-                        <Button Style="{StaticResource SecondaryButton}" Content="添加游戏"
+                        <Button x:Name="EmptyAddButton" Style="{StaticResource SecondaryButton}" Content="添加游戏"
                                 Height="38" Padding="22,0" HorizontalAlignment="Center"
                                 Margin="0,18,0,0" Click="OnAddGameClick" />
                     </StackPanel>
