@@ -11,9 +11,9 @@ public static class AppVersion
     /// <summary>短版本号，例如“1.5”。</summary>
     public static string Short => $"{Version.Major}.{Version.Minor}";
 
-    /// <summary>带 v 前缀的短版本号，例如“v1.5”。</summary>
-    public static string Display => "v" + Short;
+    /// <summary>带 v 前缀的完整版本号（含修订号），例如“v1.5.1”。</summary>
+    public static string Display => Full;
 
-    /// <summary>关于窗口里用的完整版本号，例如“v1.5.0”。</summary>
+    /// <summary>完整版本号，例如“v1.5.1”。</summary>
     public static string Full => $"v{Version.Major}.{Version.Minor}.{Version.Build}";
 }

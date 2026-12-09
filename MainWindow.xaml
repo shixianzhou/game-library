@@ -26,7 +26,7 @@
                       UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
-    <Grid x:Name="Root">
+    <Grid x:Name="Root" PreviewMouseDown="OnRootPreviewMouseDown">
         <Grid.RowDefinitions>
             <RowDefinition x:Name="HeroRow" Height="1.08*" />
             <RowDefinition Height="*" MinHeight="300" />
@@ -213,33 +213,34 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="全部游戏" FontSize="22" FontWeight="Bold" />
-                    <Border Background="#1D2117" BorderBrush="#2E3425" BorderThickness="1"
-                            CornerRadius="5" Padding="8,1" Margin="11,0,0,0" VerticalAlignment="Center">
-                        <Border.RenderTransform>
-                            <TranslateTransform Y="2" />
-                        </Border.RenderTransform>
-                        <TextBlock x:Name="GameCountText" Text="0" FontSize="12"
-                                   Foreground="{DynamicResource AppAccentBrush}" FontWeight="SemiBold" />
-                    </Border>
+                    <TextBlock Text="全部游戏" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" />
+                    <TextBlock x:Name="GameCountText" Text="0" FontSize="12" Width="48" Margin="11,0,0,0"
+                               VerticalAlignment="Center" FontWeight="SemiBold" TextAlignment="Left"
+                               Foreground="{DynamicResource AppAccentBrush}" />
                 </StackPanel>
 
-                <Grid Grid.Column="1" x:Name="SearchHost" Width="230" Margin="18,0,12,0"
-                      HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <TextBox x:Name="SearchBox" Style="{StaticResource InputTextBox}" Height="30"
-                             FontSize="12.5" Padding="28,0,28,0"
-                             TextChanged="OnSearchTextChanged" KeyDown="OnSearchKeyDown" />
-                    <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13"
+                <Grid Grid.Column="1" x:Name="SearchHost" Width="230" Height="30" Margin="2,0,12,0"
+                      HorizontalAlignment="Left" VerticalAlignment="Center"
+                      Background="Transparent" MouseEnter="OnSearchHostMouseEnter" MouseLeave="OnSearchHostMouseLeave">
+                    <TextBox x:Name="SearchBox" Style="{StaticResource SearchTextBox}" Height="30"
+                             FontSize="12.5" Padding="22,0,26,0" TextAlignment="Left"
+                             TextChanged="OnSearchTextChanged" KeyDown="OnSearchKeyDown"
+                             GotKeyboardFocus="OnSearchBoxFocusChanged" LostKeyboardFocus="OnSearchBoxFocusChanged" />
+                    <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="12"
                                Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"
-                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" />
+                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0" />
                     <TextBlock x:Name="SearchPlaceholder" Text="搜索游戏" FontSize="12.5"
                                Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"
-                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="28,0,24,0" />
+                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,24,0" />
                     <Button x:Name="SearchClearButton" Style="{StaticResource IconButton}"
-                            Width="22" Height="22" FontSize="11" FontFamily="{StaticResource IconFont}"
-                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
-                            Visibility="Collapsed" ToolTip="清空搜索"
-                            Content="&#xE711;" Click="OnSearchClearClick" />
+                            Width="20" Height="20" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Margin="0,0,4,1" Visibility="Collapsed" ToolTip="清空搜索"
+                            Click="OnSearchClearClick">
+                        <Path Data="M0,0 L7,7 M7,0 L0,7" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Button>
+                    <Border x:Name="SearchUnderline" Height="1" VerticalAlignment="Bottom"
+                            Background="{DynamicResource AppAccentBrush}" Opacity="0" IsHitTestVisible="False" />
                 </Grid>
 
                 <TextBlock x:Name="LibraryMetaText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"

@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
     private readonly DispatcherTimer _accentTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Dictionary<Process, PlaySession> _playSessions = new();
+    private readonly Dictionary<Process, Guid> _serverSessions = new();
     private readonly object _playSessionGate = new();
 
     private sealed record PlaySession(Guid GameId, DateTime StartedAt);
@@ -42,6 +43,10 @@ public partial class MainWindow : Window
     private double _windowedHeight;
     private WindowState _lastWindowState = WindowState.Normal;
     private bool _applyingWindowedSize;
+
+    /// <summary>是不是因为启动游戏自动收起了窗口；只有自己收起的才自动还原。</summary>
+    private bool _autoMinimizedForPlay;
+    private WindowState _stateBeforeAutoMinimize = WindowState.Normal;
 
     /// <summary>页面左右留白，随窗口宽度等比缩放。</summary>
     private double _pagePadding = -1;
@@ -257,16 +262,29 @@ public partial class MainWindow : Window
             : $"最近启动 · {latest.Name} · {latest.LastPlayedLabel}";
     }
 
-    /// <summary>搜索匹配：名称、重点、作者、版本、描述任意命中即可。</summary>
+    /// <summary>搜索匹配：只比对游戏名称和重点标签。</summary>
     private static bool MatchesSearch(GameEntry game, string query)
     {
         const StringComparison cmp = StringComparison.OrdinalIgnoreCase;
-        return game.Name.Contains(query, cmp)
-            || game.Highlight.Contains(query, cmp)
-            || game.Author.Contains(query, cmp)
-            || game.Version.Contains(query, cmp)
-            || game.DescriptionText.Contains(query, cmp);
+        return game.Name.Contains(query, cmp) || game.Highlight.Contains(query, cmp);
     }
+
+    private void OnSearchHostMouseEnter(object sender, MouseEventArgs e) => UpdateSearchUnderline();
+
+    private void OnSearchHostMouseLeave(object sender, MouseEventArgs e) => UpdateSearchUnderline();
+
+    private void OnSearchBoxFocusChanged(object sender, KeyboardFocusChangedEventArgs e) => UpdateSearchUnderline();
+
+    /// <summary>点击搜索框以外的地方时让搜索框失焦。</summary>
+    private void OnRootPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (SearchBox.IsKeyboardFocused && !SearchHost.IsMouseOver) Keyboard.ClearFocus();
+    }
+
+    /// <summary>悬停、获焦或已有输入内容时显示底部高亮线。</summary>
+    private void UpdateSearchUnderline()
+        => SearchUnderline.Opacity =
+            SearchBox.Text.Length > 0 || SearchBox.IsKeyboardFocused || SearchHost.IsMouseOver ? 1 : 0;
 
     private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
     {
@@ -291,7 +309,8 @@ public partial class MainWindow : Window
     private void ClearSearch()
     {
         SearchBox.Text = string.Empty;
-        SearchBox.Focus();
+        Keyboard.ClearFocus();
+        UpdateSearchUnderline();
     }
 
     private void UpdateSearchChrome()
@@ -299,6 +318,7 @@ public partial class MainWindow : Window
         var empty = SearchBox.Text.Length == 0;
         SearchPlaceholder.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         SearchClearButton.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        UpdateSearchUnderline();
     }
 
 
@@ -379,6 +399,8 @@ public partial class MainWindow : Window
 
     private void LaunchGame(GameEntry game, bool server)
     {
+        if (IsGameRunning(game, server) && !ConfirmDuplicateLaunch(game, server)) return;
+
         var result = GameLauncher.Start(game, server);
         if (!result.Success)
         {
@@ -395,7 +417,62 @@ public partial class MainWindow : Window
         RefreshCards();
         RefreshRail();
         ShowToast(result.Message);
-        if (!server) TrackPlaySession(game, result.Process);
+
+        // 服务端是后台进程，启动后保持启动器可见；客户端才收起窗口，等游戏退出再还原。
+        if (server)
+        {
+            TrackServerSession(game, result.Process);
+        }
+        else if (TrackPlaySession(game, result.Process))
+        {
+            MinimizeForPlay();
+        }
+    }
+
+    /// <summary>同一个游戏（按客户端 / 服务端分别判断）已经有启动中的进程。</summary>
+    private bool IsGameRunning(GameEntry game, bool server)
+    {
+        lock (_playSessionGate)
+        {
+            if (server) return _serverSessions.Values.Contains(game.Id);
+            return _playSessions.Values.Any(session => session.GameId == game.Id);
+        }
+    }
+
+    private bool ConfirmDuplicateLaunch(GameEntry game, bool server)
+    {
+        var message = server
+            ? $"「{game.Name}」的服务端已经在运行了。\n\n再启动一次可能会争抢端口或配置，确定还要启动吗？"
+            : $"「{game.Name}」已经在运行了。\n\n再启动一个实例可能会争抢存档、端口或配置，确定还要启动吗？";
+        return AppDialog.Confirm(this, server ? "服务端已在运行" : "游戏已在运行", message, "仍然启动");
+    }
+
+    /// <summary>收起启动器：客户端启动成功后把窗口最小化，游戏退出（最后一个会话结束）时再还原。</summary>
+    private void MinimizeForPlay()
+    {
+        if (_closing || !_loaded) return;
+        if (WindowState == WindowState.Minimized) return;
+
+        _stateBeforeAutoMinimize = WindowState;
+        _autoMinimizedForPlay = true;
+        WindowState = WindowState.Minimized;
+    }
+
+    /// <summary>游戏全部退出后，把之前自动收起的窗口还原到启动前的状态。</summary>
+    private void RestoreAfterPlay()
+    {
+        if (!_autoMinimizedForPlay) return;
+        _autoMinimizedForPlay = false;
+        if (_closing) return;
+
+        // 用户在游戏运行期间自己还原过窗口，就不必再抢一次焦点。
+        if (WindowState != WindowState.Minimized) return;
+
+        WindowState = _stateBeforeAutoMinimize == WindowState.Minimized
+            ? WindowState.Normal
+            : _stateBeforeAutoMinimize;
+        Show();
+        Activate();
     }
 
     /// <summary>只刷新某张卡片的可启动状态，不动整张列表。</summary>
@@ -411,10 +488,13 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>挂钩客户端进程，游戏正常退出时把本次时长累加进游戏记录。</summary>
-    private void TrackPlaySession(GameEntry game, Process? process)
+    /// <summary>
+    /// 挂钩客户端进程，游戏正常退出时把本次时长累加进游戏记录。
+    /// 返回 false 表示没盯上进程（已经退出或拿不到句柄），此时不要收起窗口，否则没人来还原。
+    /// </summary>
+    private bool TrackPlaySession(GameEntry game, Process? process)
     {
-        if (process == null) return;
+        if (process == null) return false;
         lock (_playSessionGate)
         {
             _playSessions[process] = new PlaySession(game.Id, DateTime.Now);
@@ -429,13 +509,49 @@ public partial class MainWindow : Window
         {
             // 拿不到进程句柄时不统计时长，不影响启动本身。
             lock (_playSessionGate) _playSessions.Remove(process);
-            return;
+            return false;
         }
 
         // 启动器可能在挂钩前就退出了，补一次结算。
         try
         {
-            if (process.HasExited) OnPlaySessionEnded(process);
+            if (process.HasExited)
+            {
+                OnPlaySessionEnded(process);
+                return false;
+            }
+        }
+        catch
+        {
+            // 忽略。
+        }
+
+        return true;
+    }
+
+    /// <summary>服务端只用于“是否已在运行”的判断，不参与时长统计。</summary>
+    private void TrackServerSession(GameEntry game, Process? process)
+    {
+        if (process == null) return;
+        lock (_playSessionGate)
+        {
+            _serverSessions[process] = game.Id;
+        }
+
+        try
+        {
+            process.EnableRaisingEvents = true;
+            process.Exited += (_, _) => RemoveServerSession(process);
+        }
+        catch
+        {
+            lock (_playSessionGate) _serverSessions.Remove(process);
+            return;
+        }
+
+        try
+        {
+            if (process.HasExited) RemoveServerSession(process);
         }
         catch
         {
@@ -443,12 +559,19 @@ public partial class MainWindow : Window
         }
     }
 
+    private void RemoveServerSession(Process process)
+    {
+        lock (_playSessionGate) _serverSessions.Remove(process);
+    }
+
     private void OnPlaySessionEnded(Process process)
     {
         PlaySession? session;
+        bool lastSession;
         lock (_playSessionGate)
         {
             if (!_playSessions.Remove(process, out session)) return;
+            lastSession = _playSessions.Count == 0;
         }
 
         var elapsed = DateTime.Now - session.StartedAt;
@@ -457,7 +580,11 @@ public partial class MainWindow : Window
         // Exited 在后台线程触发，回到 UI 线程再改数据和界面。
         try
         {
-            Dispatcher.BeginInvoke(new Action(() => CommitPlayTime(session.GameId, elapsed)));
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                CommitPlayTime(session.GameId, elapsed);
+                if (lastSession) RestoreAfterPlay();
+            }));
         }
         catch
         {
