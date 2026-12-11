@@ -1,4 +1,4 @@
-<Window x:Class="GameLibrary.MainWindow"
+﻿<Window x:Class="GameLibrary.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:GameLibrary.Controls"
@@ -26,246 +26,237 @@
                       UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
-    <Grid x:Name="Root" PreviewMouseDown="OnRootPreviewMouseDown">
+    <Window.Resources>
+        <Style x:Key="TabButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent">
+                            <ContentPresenter />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MenuOptionButton" TargetType="{x:Type Button}" BasedOn="{StaticResource FocuslessButton}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource MenuHoverBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="BackdropHost" Background="{StaticResource BgBrush}">
+        <Image x:Name="BackdropPrevImage" Stretch="UniformToFill" IsHitTestVisible="False" />
+        <Image x:Name="BackdropImage" Stretch="UniformToFill" IsHitTestVisible="False" />
+        <Border IsHitTestVisible="False">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Offset="0" Color="#6B0B0D09" />
+                    <GradientStop Offset="0.5" Color="#920B0D09" />
+                    <GradientStop Offset="1" Color="#B60B0D09" />
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+
+    <Grid x:Name="Root" FocusVisualStyle="{x:Null}" PreviewMouseDown="OnRootPreviewMouseDown">
         <Grid.RowDefinitions>
-            <RowDefinition x:Name="HeroRow" Height="1.08*" />
-            <RowDefinition Height="*" MinHeight="300" />
+            <RowDefinition Height="36" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="DetailColumn" Width="320" />
+        </Grid.ColumnDefinitions>
 
-        <!-- ============================ 主视觉 ============================ -->
-        <Grid x:Name="Hero" Grid.Row="0" ClipToBounds="False"
-              Background="Transparent"
-              PreviewMouseWheel="OnHeroMouseWheel">
-            <controls:ArtworkView x:Name="HeroArtwork"
-                                  IsHero="True"
-                                  DecodeWidth="1920"
-                                  GameName="游戏库"
-                                  SeedText="library-default" />
+        <!-- ============================ 顶部条 ============================ -->
+        <Grid x:Name="TopBar" FocusVisualStyle="{x:Null}" Grid.Row="0" Grid.ColumnSpan="2"
+              Background="{StaticResource GlassTopBrush}"
+              MouseLeftButtonDown="OnTopBarMouseDown">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-            <!-- 保证左侧文字可读的渐变 -->
-            <Rectangle IsHitTestVisible="False" Margin="0,0,0,-110">
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#E810120B" Offset="0" />
-                        <GradientStop Color="#D010120B" Offset="0.30" />
-                        <GradientStop Color="#8010120B" Offset="0.60" />
-                        <GradientStop Color="#2410120B" Offset="0.86" />
-                        <GradientStop Color="#0010120B" Offset="1" />
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
-            <Rectangle Height="130" VerticalAlignment="Top" IsHitTestVisible="False">
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                        <GradientStop Color="#8C000000" Offset="0" />
-                        <GradientStop Color="#00000000" Offset="1" />
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
-
-            <Border x:Name="HeroTint" IsHitTestVisible="False" Opacity="0.55" Margin="0,0,0,-110">
-                <Border.Background>
-                    <RadialGradientBrush Center="0.78,0.35" GradientOrigin="0.78,0.35" RadiusX="0.65" RadiusY="0.8">
-                        <GradientStop Color="#5580A94E" Offset="0" />
-                        <GradientStop Color="#0080A94E" Offset="1" />
-                    </RadialGradientBrush>
-                </Border.Background>
-            </Border>
-
-            <!-- 游戏主视觉内容 -->
-            <Grid x:Name="HeroGamePanel" VerticalAlignment="Bottom" Margin="56,0,96,46">
-                <StackPanel HorizontalAlignment="Left" MaxWidth="740">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,13">
-                        <Border Width="4" Height="14" CornerRadius="1.5"
-                                Background="{DynamicResource AppAccentBrush}" Margin="0,1,9,0" />
-                        <TextBlock x:Name="HeroEyebrow" Text="最近游玩"
-                                   FontSize="11" FontWeight="Bold"
-                                   Foreground="{DynamicResource AppAccentBrush}" />
+            <StackPanel x:Name="BrandTabs" Orientation="Horizontal" Margin="34,0,0,0" VerticalAlignment="Center">
+                <Button x:Name="TabGamesButton" Style="{StaticResource TabButton}" Click="OnTabGamesClick">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="TabGamesText" Text="游戏" FontSize="15" FontWeight="Bold"
+                                   Foreground="{StaticResource TextBrush}" />
+                        <Border x:Name="TabGamesUnderline" Height="2" Margin="0,5,0,0"
+                                CornerRadius="1" Background="{DynamicResource AppAccentBrush}" />
                     </StackPanel>
-
-                    <TextBlock x:Name="HeroTitle" Text="游戏库"
-                               FontSize="58" FontWeight="Black" Foreground="{StaticResource TextBrush}"
-                               TextTrimming="CharacterEllipsis" LineHeight="66">
-                        <TextBlock.Effect>
-                            <DropShadowEffect BlurRadius="22" ShadowDepth="0" Opacity="0.55" Color="#000000" />
-                        </TextBlock.Effect>
-                    </TextBlock>
-
-                    <ItemsControl x:Name="HeroTags" Margin="0,12,0,0">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-
-                    <TextBlock x:Name="HeroDescription" Margin="0,15,0,0" HorizontalAlignment="Left"
-                               MaxWidth="640" FontSize="14" LineHeight="25"
-                               Foreground="#D6D3C4" TextWrapping="Wrap"
-                               TextTrimming="CharacterEllipsis" MaxHeight="78" />
-
-                    <StackPanel Orientation="Horizontal" Margin="0,25,0,0">
-                        <Button x:Name="HeroLaunchButton" Style="{StaticResource PrimaryButton}"
-                                Height="50" Padding="28,0" Click="OnHeroLaunchClick">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="13"
-                                           VerticalAlignment="Center" Margin="0,0,10,0"
-                                           Foreground="White" />
-                                <TextBlock Text="启动游戏" FontSize="14" FontWeight="Bold"
-                                           Foreground="White" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-
-                        <Button x:Name="HeroServerButton" Style="{StaticResource SecondaryButton}"
-                                Height="50" Padding="23,0" Margin="10,0,0,0"
-                                Click="OnHeroServerClick">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE7B8;" FontFamily="{StaticResource IconFont}" FontSize="13"
-                                           VerticalAlignment="Center" Margin="0,1,9,0"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                <TextBlock Text="启动后台" FontSize="13" FontWeight="SemiBold"
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            </StackPanel>
-                        </Button>
-
-                        <Button x:Name="HeroFolderButton" Style="{StaticResource SecondaryButton}"
-                                Width="50" Height="50" Padding="0" Margin="10,0,0,0"
-                                Click="OnHeroFolderClick" ToolTip="打开游戏目录">
-                            <Path Data="{StaticResource FolderGeometry}" Width="19" Height="19"
-                                  Stretch="Uniform" Stroke="#E6E8DB" StrokeThickness="1.25"
-                                  StrokeLineJoin="Round" HorizontalAlignment="Center"
-                                  VerticalAlignment="Center" />
-                        </Button>
-
-                        <Button x:Name="HeroEditButton" Style="{StaticResource SecondaryButton}"
-                                Width="50" Height="50" Padding="0" Margin="10,0,0,0"
-                                Click="OnHeroEditClick" ToolTip="编辑游戏">
-                            <TextBlock Text="&#xE90F;" FontFamily="{StaticResource IconFont}" FontSize="17"
-                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Button>
+                </Button>
+                <Button x:Name="TabFavoritesButton" Style="{StaticResource TabButton}" Margin="26,0,0,0"
+                        Click="OnTabFavoritesClick">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="TabFavoritesText" Text="收藏" FontSize="15" FontWeight="Normal"
+                                   Foreground="{StaticResource MutedBrush}" />
+                        <Border x:Name="TabFavoritesUnderline" Height="2" Margin="0,5,0,0"
+                                CornerRadius="1" Background="{DynamicResource AppAccentBrush}"
+                                Visibility="Collapsed" />
                     </StackPanel>
-                </StackPanel>
-            </Grid>
+                </Button>
+                <TextBlock x:Name="GameCountText" Text="0" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource AppAccentBrush}"
+                           VerticalAlignment="Center" Margin="16,0,0,0" />
+            </StackPanel>
 
-            <!-- 空库主视觉 -->
-            <Grid x:Name="HeroEmptyPanel" VerticalAlignment="Bottom" Margin="56,0,96,48" Visibility="Collapsed">
-                <StackPanel HorizontalAlignment="Left" MaxWidth="650">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,13">
-                        <Border Width="4" Height="14" CornerRadius="1.5"
-                                Background="{DynamicResource AppAccentBrush}" Margin="0,1,9,0" />
-                        <TextBlock Text="本地游戏库" FontSize="11" FontWeight="Bold"
-                                   Foreground="{DynamicResource AppAccentBrush}" />
-                    </StackPanel>
-                    <TextBlock Text="把喜欢的游戏，收进一个地方。" FontSize="46" FontWeight="Black"
-                               Foreground="{StaticResource TextBrush}" LineHeight="56">
-                        <TextBlock.Effect>
-                            <DropShadowEffect BlurRadius="22" ShadowDepth="0" Opacity="0.55" Color="#000000" />
-                        </TextBlock.Effect>
-                    </TextBlock>
-                    <TextBlock Margin="0,15,0,0" MaxWidth="560" HorizontalAlignment="Left" FontSize="14" LineHeight="25"
-                               Foreground="#D6D3C4" TextWrapping="Wrap"
-                               Text="添加本地游戏的目录，客户端和服务端可以分开启动。封面、描述、版本信息都由你决定。" />
-                    <Button Style="{StaticResource PrimaryButton}" Height="50" Padding="26,0"
-                            HorizontalAlignment="Left" Margin="0,25,0,0" Click="OnAddGameClick">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="12"
-                                       VerticalAlignment="Center" Margin="0,0,9,0" Foreground="White" />
-                            <TextBlock Text="添加游戏" FontSize="14" FontWeight="Bold"
-                                       Foreground="White" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </Grid>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0">
+                <Button x:Name="MenuButton" Style="{StaticResource TitleBarButton}" Width="38"
+                        Click="OnMenuButtonClick" ToolTip="菜单">
+                    <TextBlock Text="&#xE700;" FontFamily="{StaticResource IconFont}" FontSize="13" />
+                    <Button.ContextMenu>
+                        <ContextMenu x:Name="AppMenu" Placement="Bottom">
+                            <MenuItem Header="添加游戏" Click="OnMenuAddGame">
+                                <MenuItem.Icon>
+                                    <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource AppAccentBrush}" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="导入配置" Click="OnMenuImportConfig">
+                                <MenuItem.Icon>
+                                    <TextBlock Text="&#xE8B5;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource AppAccentBrush}" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="设置选项" Click="OnMenuSettings">
+                                <MenuItem.Icon>
+                                    <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource AppAccentBrush}" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="数据目录" Click="OnMenuOpenData">
+                                <MenuItem.Icon>
+                                    <Path Data="{StaticResource FolderGeometry}" Width="14" Height="14"
+                                          Stretch="Uniform" Stroke="{DynamicResource AppAccentBrush}" StrokeThickness="1.3"
+                                          StrokeLineJoin="Round" HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="关于软件" Click="OnMenuAbout">
+                                <MenuItem.Icon>
+                                    <TextBlock Text="&#xE946;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource AppAccentBrush}" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
 
-            <!-- 右侧快捷启动栏 -->
-            <StackPanel x:Name="RailPanel" HorizontalAlignment="Right" VerticalAlignment="Top"
-                        Margin="0,78,60,0" />
+                <Border Width="1" Height="14" Background="#33FFFFFF" Margin="5,0" />
+
+                <Button Style="{StaticResource TitleBarButton}" Width="38" Click="OnMinimizeClick" ToolTip="最小化">
+                    <TextBlock Text="&#xE921;" FontFamily="{StaticResource IconFont}" FontSize="10" />
+                </Button>
+                <Button x:Name="MaximizeButton" Style="{StaticResource TitleBarButton}" Width="38" Click="OnMaximizeClick" ToolTip="最大化">
+                    <TextBlock x:Name="MaximizeGlyph" Text="&#xE922;" FontFamily="{StaticResource IconFont}" FontSize="10" />
+                </Button>
+                <Button Style="{StaticResource CloseTitleBarButton}" Width="38" Click="OnCloseClick" ToolTip="关闭">
+                    <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="10" />
+                </Button>
+            </StackPanel>
         </Grid>
 
-        <!-- ============================ 游戏列表 ============================ -->
-        <Grid Grid.Row="1" Background="Transparent">
+        <!-- ============================ 左列：tabs / 搜索 / 网格 ============================ -->
+        <Grid Grid.Row="1" Grid.Column="0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <Border Grid.Row="1" Background="{StaticResource BgBrush}" />
-
-            <Rectangle Grid.Row="1" Height="75" VerticalAlignment="Top" Margin="0,-70,0,0"
-                       IsHitTestVisible="False">
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                        <GradientStop Color="#000E100A" Offset="0" />
-                        <GradientStop Color="#8C0E100A" Offset="0.55" />
-                        <GradientStop Color="#E80E100A" Offset="0.88" />
-                        <GradientStop Color="#FF0E100A" Offset="1" />
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
-
-            <Grid x:Name="GamesHeader" Background="{StaticResource BgBrush}" Margin="56,18,56,0">
+            <Grid x:Name="SearchRow" FocusVisualStyle="{x:Null}" Grid.Row="0" Margin="28,16,28,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" MaxWidth="480" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="全部游戏" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" />
-                    <TextBlock x:Name="GameCountText" Text="0" FontSize="12" Width="48" Margin="11,0,0,0"
-                               VerticalAlignment="Center" FontWeight="SemiBold" TextAlignment="Left"
-                               Foreground="{DynamicResource AppAccentBrush}" />
-                </StackPanel>
-
-                <Grid Grid.Column="1" x:Name="SearchHost" Width="230" Height="30" Margin="2,0,12,0"
-                      HorizontalAlignment="Left" VerticalAlignment="Center"
-                      Background="Transparent" MouseEnter="OnSearchHostMouseEnter" MouseLeave="OnSearchHostMouseLeave">
-                    <TextBox x:Name="SearchBox" Style="{StaticResource SearchTextBox}" Height="30"
-                             FontSize="12.5" Padding="22,0,26,0" TextAlignment="Left"
+                <Grid x:Name="SearchHost" Grid.Column="0" Height="40">
+                    <Border x:Name="SearchFrame" Background="#0DFFFFFF" BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1" CornerRadius="20" />
+                    <TextBox x:Name="SearchBox" Style="{StaticResource SearchTextBox}" Height="38"
+                             FontSize="12.5" Padding="38,0,34,0" VerticalContentAlignment="Center"
                              TextChanged="OnSearchTextChanged" KeyDown="OnSearchKeyDown"
-                             GotKeyboardFocus="OnSearchBoxFocusChanged" LostKeyboardFocus="OnSearchBoxFocusChanged" />
-                    <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                             GotFocus="OnSearchGotFocus" LostFocus="OnSearchLostFocus" />
+                    <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13"
                                Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"
-                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0" />
-                    <TextBlock x:Name="SearchPlaceholder" Text="搜索游戏" FontSize="12.5"
+                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0" />
+                    <TextBlock x:Name="SearchPlaceholder" Text="搜索库" FontSize="12.5"
                                Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"
-                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,24,0" />
+                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="38,0,0,0" />
                     <Button x:Name="SearchClearButton" Style="{StaticResource IconButton}"
-                            Width="20" Height="20" HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Margin="0,0,4,1" Visibility="Collapsed" ToolTip="清空搜索"
+                            Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Margin="0,0,10,0" Visibility="Collapsed" ToolTip="清空搜索"
                             Click="OnSearchClearClick">
-                        <Path Data="M0,0 L7,7 M7,0 L0,7" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                        <Path Data="M0,0 L7,7 M7,0 L0,7"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                               StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                     </Button>
-                    <Border x:Name="SearchUnderline" Height="1" VerticalAlignment="Bottom"
-                            Background="{DynamicResource AppAccentBrush}" Opacity="0" IsHitTestVisible="False" />
                 </Grid>
 
-                <TextBlock x:Name="LibraryMetaText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
-                           FontSize="11.5" Foreground="{StaticResource MutedBrush}" />
+                <Button x:Name="ViewToggleButton" Grid.Column="3" Style="{StaticResource PillButton}" Height="40" Padding="13,0" Margin="0,0,8,0"
+                        Click="OnViewToggleClick" ToolTip="切换为列表视图">
+                    <TextBlock x:Name="ViewToggleGlyph" Text="&#xE8A9;" FontFamily="{StaticResource IconFont}" FontSize="14"
+                               VerticalAlignment="Center"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+
+                <Button x:Name="FilterSortButton" Grid.Column="4" Style="{StaticResource PillButton}" Height="40" Padding="16,0"
+                        Click="OnFilterSortClick">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE71C;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                   VerticalAlignment="Center" Margin="0,0,7,0"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        <TextBlock Text="筛选和排序" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                    </StackPanel>
+                </Button>
             </Grid>
 
-            <ScrollViewer x:Name="GamesScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                          ScrollChanged="OnGamesScrollChanged"
+            <ScrollViewer x:Name="GamesScroll" FocusVisualStyle="{x:Null}" Grid.Row="1" Margin="28,16,28,0" VerticalScrollBarVisibility="Auto"
                           controls:ScrollFadeBehavior.Enabled="True"
                           HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
-                          Margin="56,16,52,0" Padding="0,0,0,26">
-                <controls:AutoUniformGrid x:Name="GamesPanel" CardHeight="300" Gap="18" MinCardWidth="250" />
+                          Padding="0,0,0,13">
+                <controls:AutoUniformGrid x:Name="GamesPanel" FocusVisualStyle="{x:Null}" CardHeight="264" Gap="16" MinCardWidth="200" />
             </ScrollViewer>
 
-            <Grid x:Name="EmptyPanel" Grid.Row="1" Margin="56,16,56,26" Visibility="Collapsed">
-                <Border Background="#131610" BorderBrush="#303628" BorderThickness="1" CornerRadius="12">
+            <ScrollViewer x:Name="ListScroll" FocusVisualStyle="{x:Null}" Grid.Row="1" Margin="28,16,28,0" VerticalScrollBarVisibility="Auto"
+                          controls:ScrollFadeBehavior.Enabled="True"
+                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                          Padding="0,0,0,13" Visibility="Collapsed">
+                <StackPanel x:Name="ListPanel" FocusVisualStyle="{x:Null}" />
+            </ScrollViewer>
+
+            <Grid x:Name="EmptyPanel" FocusVisualStyle="{x:Null}" Grid.Row="1" Margin="28,16,28,22" Visibility="Collapsed">
+                <Border FocusVisualStyle="{x:Null}" Background="{StaticResource GlassTintWhiteBrush}" BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1" CornerRadius="12">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Border Width="58" Height="58" CornerRadius="29" Background="#1E2317"
-                                BorderBrush="#3A4230" BorderThickness="1" HorizontalAlignment="Center">
+                        <Border Width="58" Height="58" CornerRadius="29" Background="{StaticResource GlassTintLightBrush}"
+                                BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1" HorizontalAlignment="Center">
                             <TextBlock x:Name="EmptyIcon" Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="22"
                                        Foreground="#8FA46A" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock x:Name="EmptyTitle" Text="游戏库还是空的" FontSize="18" FontWeight="Bold"
                                    HorizontalAlignment="Center" Margin="0,16,0,0" />
-                        <TextBlock x:Name="EmptyDesc" Text="点击这里添加第一款游戏，之后所有启动都在一个地方。"
+                        <TextBlock x:Name="EmptyDesc" Text="先添加第一款游戏，之后所有启动都在一个地方。"
                                    FontSize="12" Foreground="{StaticResource MutedBrush}"
                                    HorizontalAlignment="Center" Margin="0,8,0,0" />
                         <Button x:Name="EmptyAddButton" Style="{StaticResource SecondaryButton}" Content="添加游戏"
@@ -276,108 +267,229 @@
             </Grid>
         </Grid>
 
-        <!-- 折叠主视觉后，顶栏下方垫一层底色，避免和游戏卡片叠在一起 -->
-        <Border x:Name="TopBarScrim" Grid.RowSpan="2" VerticalAlignment="Top" Height="58"
-                Background="{StaticResource BgBrush}" Opacity="0"
-                IsHitTestVisible="False" Panel.ZIndex="29">
-            <Border.BorderBrush>
-                <SolidColorBrush Color="#22FFFFFF" />
-            </Border.BorderBrush>
-            <Border.BorderThickness>0,0,0,1</Border.BorderThickness>
+        <!-- ============================ 右列：详情面板 ============================ -->
+        <Border x:Name="DetailPanel" FocusVisualStyle="{x:Null}" Grid.Row="1" Grid.Column="1"
+                Margin="0,8,10,8" CornerRadius="16" ClipToBounds="True"
+                Background="{StaticResource GlassTintWhiteBrush}"
+                BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1">
+            <Grid x:Name="DetailContentRoot">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="52" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="22,0,14,0">
+                    <TextBlock Text="游戏详情" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="FavoriteButton" Style="{StaticResource IconButton}" Width="32" Height="32"
+                                ToolTip="收藏" Click="OnFavoriteClick">
+                            <Path x:Name="FavoriteHeart" Data="{StaticResource HeartGeometry}"
+                                  Width="15" Height="15" Stretch="Uniform"
+                                  Fill="Transparent" Stroke="{StaticResource MutedBrush}" StrokeThickness="1.4"
+                                  StrokeLineJoin="Round" />
+                        </Button>
+                        <Button x:Name="DetailCollapseButton" Style="{StaticResource IconButton}" Width="32" Height="32" Margin="4,0,0,0"
+                                ToolTip="收起详情" Click="OnDetailCollapseClick">
+                            <TextBlock Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="12" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" FocusVisualStyle="{x:Null}" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="DetailContentPanel" Margin="22,4,22,0">
+                        <controls:ArtworkView x:Name="DetailArtwork" Height="170" DecodeWidth="720"
+                                              GameName="游戏库" SeedText="library-default" CornerRadius="8" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource AppAccentBrush}"
+                                     VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock x:Name="DetailEyebrow" FontSize="11.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AppAccentBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="DetailTitle" Text="GTA6" FontSize="28" FontWeight="Bold"
+                                   Margin="0,8,0,0" TextTrimming="CharacterEllipsis" />
+
+                        <ItemsControl x:Name="DetailTags" Margin="0,10,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+
+                        <TextBlock x:Name="DetailDescription" Margin="0,14,0,0" FontSize="12" LineHeight="20"
+                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis" MaxHeight="120" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Grid x:Name="DetailEmptyPanel" Grid.Row="1" Visibility="Collapsed">
+                    <TextBlock x:Name="DetailEmptyText" Text="从左侧选择一款游戏。"
+                               FontSize="12" Foreground="{StaticResource MutedBrush}"
+                               TextWrapping="Wrap" TextAlignment="Center"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="30,0" />
+                </Grid>
+
+                <StackPanel x:Name="DetailActionsPanel" Grid.Row="2" Margin="20,12,20,20">
+                    <!-- 游戏信息固定在按钮上方，不随描述文本长度变化 -->
+                    <Grid Margin="2,0,2,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="最近启动" FontSize="11"
+                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="DetailLastStarted" Grid.Row="0" Grid.Column="1" Text="尚未启动"
+                                   FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="游戏时长" FontSize="11"
+                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,10,0,0" />
+                        <TextBlock x:Name="DetailPlayTime" Grid.Row="1" Grid.Column="1" Text="尚未开始"
+                                   FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,10,0,0" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="游戏路径" FontSize="11"
+                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,10,0,0" />
+                        <TextBlock x:Name="DetailPath" Grid.Row="2" Grid.Column="1" Text="未设置"
+                                   FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   Margin="16,10,0,0" TextTrimming="CharacterEllipsis" MaxWidth="230" />
+                    </Grid>
+
+                    <Border Height="1" Background="{StaticResource GlassBorderBrush}" Margin="0,16,0,16" />
+
+                    <Button x:Name="DetailServerButton" Style="{StaticResource SecondaryButton}" Height="42"
+                            Margin="0,0,0,10" Visibility="Collapsed" Click="OnDetailServerClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7B8;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="启动后台" FontSize="12.5" VerticalAlignment="Center"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="DetailFolderButton" Style="{StaticResource SecondaryButton}" Height="42"
+                            Margin="0,0,0,10" Click="OnDetailFolderClick">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource FolderGeometry}" Width="15" Height="15"
+                                  Stretch="Uniform" Stroke="#D8DCCB" StrokeThickness="1.2"
+                                  StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="打开目录" FontSize="12.5" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}" Height="42" Margin="0,0,0,10"
+                            Click="OnDetailEditClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE70F;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="编辑信息" FontSize="12.5" VerticalAlignment="Center"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="DetailLaunchButton" Style="{StaticResource PrimaryButton}" Height="48"
+                            Click="OnDetailLaunchClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                       VerticalAlignment="Center" Margin="0,0,9,0" Foreground="White" />
+                            <TextBlock Text="启动游戏" FontSize="13.5" FontWeight="Bold"
+                                       VerticalAlignment="Center" Foreground="White" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
         </Border>
 
-        <!-- 顶部栏：常驻最上层，折叠主视觉后仍然可用 -->
-        <Grid x:Name="TopBar" Grid.RowSpan="2" Panel.ZIndex="30" Height="58" VerticalAlignment="Top"
-              Background="Transparent" MouseLeftButtonDown="OnTopBarMouseDown">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <StackPanel Orientation="Horizontal" Margin="26,0,0,0" VerticalAlignment="Center">
-                <Grid Width="27" Height="27">
-                    <Border Background="#1B1E15" BorderBrush="#4B5439" BorderThickness="1" CornerRadius="6" />
-                    <Rectangle Width="15" Height="7" Fill="{DynamicResource AppAccentBrush}" RadiusX="1" RadiusY="1" VerticalAlignment="Center" Margin="0,-6,0,0" />
-                    <Rectangle Width="15" Height="6" Fill="#4B3526" RadiusX="1" RadiusY="1" VerticalAlignment="Center" Margin="0,5,0,0" />
-                    <Rectangle Width="6" Height="3" Fill="{DynamicResource AppAccentTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="7,0,0,0" />
-                </Grid>
-                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="游戏库" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
-                        <TextBlock x:Name="AppVersionText" FontSize="9" Foreground="#6E7263"
-                                   VerticalAlignment="Bottom" Margin="6,0,0,2" />
-                    </StackPanel>
-                    <TextBlock Text="G A M E   L I B R A R Y" FontSize="8.5" Foreground="#A7AB99" Margin="0,1,0,0" />
-                </StackPanel>
-            </StackPanel>
-
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
-                <Button x:Name="MenuButton" Style="{StaticResource TitleBarButton}" Width="40"
-                        Click="OnMenuButtonClick" ToolTip="菜单">
-                    <TextBlock Text="&#xE700;" FontFamily="{StaticResource IconFont}" FontSize="15" />
-                    <Button.ContextMenu>
-                        <ContextMenu x:Name="AppMenu" Placement="Bottom">
-                            <MenuItem Header="添加游戏" Click="OnMenuAddGame">
-                                <MenuItem.Icon>
-                                    <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="12" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="导入配置" Click="OnMenuImportConfig">
-                                <MenuItem.Icon>
-                                    <TextBlock Text="&#xE8B5;" FontFamily="{StaticResource IconFont}" FontSize="12" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="设置选项" Click="OnMenuSettings">
-                                <MenuItem.Icon>
-                                    <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="12" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="数据目录" Click="OnMenuOpenData">
-                                <MenuItem.Icon>
-                                    <Path Data="{StaticResource FolderGeometry}" Width="14" Height="14"
-                                          Stretch="Uniform" Stroke="#D8DCCB" StrokeThickness="1.3"
-                                          StrokeLineJoin="Round" HorizontalAlignment="Center"
-                                          VerticalAlignment="Center" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="关于软件" Click="OnMenuAbout">
-                                <MenuItem.Icon>
-                                    <TextBlock Text="&#xE946;" FontFamily="{StaticResource IconFont}" FontSize="12" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                </Button>
-
-                <Border Width="1" Height="18" Background="#33FFFFFF" Margin="7,0,7,0" />
-
-                <Button Style="{StaticResource TitleBarButton}" Click="OnMinimizeClick" ToolTip="最小化">
-                    <TextBlock Text="&#xE921;" FontFamily="{StaticResource IconFont}" FontSize="11" />
-                </Button>
-                <Button x:Name="MaximizeButton" Style="{StaticResource TitleBarButton}" Click="OnMaximizeClick" ToolTip="最大化">
-                    <TextBlock x:Name="MaximizeGlyph" Text="&#xE922;" FontFamily="{StaticResource IconFont}" FontSize="11" />
-                </Button>
-                <Button Style="{StaticResource CloseTitleBarButton}" Click="OnCloseClick" ToolTip="关闭">
-                    <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="11" />
-                </Button>
-            </StackPanel>
-        </Grid>
-
+        <!-- 收起详情面板后，右侧浮出重新展开的按钮 -->
+        <Button x:Name="DetailReopenButton" Grid.Row="1" Grid.Column="0"
+                Style="{StaticResource SecondaryButton}" Width="38" Height="38" Padding="0"
+                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"
+                Visibility="Collapsed" ToolTip="展开游戏详情" Click="OnDetailReopenClick">
+            <TextBlock Text="&#xE76B;" FontFamily="{StaticResource IconFont}" FontSize="12" />
+        </Button>
 
         <!-- 浮层提示 -->
-        <Border x:Name="Toast" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                Margin="0,0,0,26" Background="#F21C2117" BorderBrush="#424A36" BorderThickness="1"
+        <Border x:Name="Toast" Grid.RowSpan="2" Grid.ColumnSpan="2"
+                HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                Margin="0,0,0,26" Background="#F2F4F5F0" BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1"
                 CornerRadius="9" Padding="16,10" Opacity="0" IsHitTestVisible="False"
                 Panel.ZIndex="20">
             <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="ToastGlyph" Text="&#xE73E;" FontFamily="{StaticResource IconFont}"
                            FontSize="13" Foreground="{DynamicResource AppAccentBrush}"
                            VerticalAlignment="Center" Margin="0,0,9,0" />
-                <TextBlock x:Name="ToastText" Text="" FontSize="12" Foreground="{StaticResource TextBrush}"
+                <TextBlock x:Name="ToastText" Text="" FontSize="12" Foreground="#2A2E25"
                            VerticalAlignment="Center" MaxWidth="680" TextTrimming="CharacterEllipsis" />
             </StackPanel>
         </Border>
+
+        <!-- 筛选和排序菜单（窗口内浮层，避免 Topmost 全屏下独立弹窗被主窗口盖住） -->
+        <Border x:Name="FilterMenu" Grid.Row="1" Grid.Column="0"
+                HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="0,56,28,0" Panel.ZIndex="30" Visibility="Collapsed">
+            <Border Background="{DynamicResource MenuSurfaceBrush}" BorderBrush="{DynamicResource MenuBorderBrush}" BorderThickness="1" CornerRadius="10"
+                    Padding="6" Width="192">
+                <StackPanel>
+                    <TextBlock Text="排序" FontSize="10" Foreground="{DynamicResource MenuSubTextBrush}" Margin="10,4,0,4" />
+                    <Button x:Name="SortRecentButton" Style="{StaticResource MenuOptionButton}" Click="OnSortRecentClick">
+                        <Grid>
+                            <TextBlock Text="最近启动" FontSize="12" Foreground="{DynamicResource MenuTextBrush}" />
+                            <TextBlock x:Name="SortRecentCheck" Text="&#xE73E;" FontFamily="{StaticResource IconFont}"
+                                       FontSize="10" Foreground="{DynamicResource AppAccentBrush}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="SortNameButton" Style="{StaticResource MenuOptionButton}" Click="OnSortNameClick">
+                        <Grid>
+                            <TextBlock Text="名称" FontSize="12" Foreground="{DynamicResource MenuTextBrush}" />
+                            <TextBlock x:Name="SortNameCheck" Text="&#xE73E;" FontFamily="{StaticResource IconFont}"
+                                       FontSize="10" Foreground="{DynamicResource AppAccentBrush}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="SortAddedButton" Style="{StaticResource MenuOptionButton}" Click="OnSortAddedClick">
+                        <Grid>
+                            <TextBlock Text="添加时间" FontSize="12" Foreground="{DynamicResource MenuTextBrush}" />
+                            <TextBlock x:Name="SortAddedCheck" Text="&#xE73E;" FontFamily="{StaticResource IconFont}"
+                                       FontSize="10" Foreground="{DynamicResource AppAccentBrush}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" />
+                        </Grid>
+                    </Button>
+                    <Border Height="1" Background="{DynamicResource MenuBorderBrush}" Margin="6,5" />
+                    <TextBlock Text="筛选" FontSize="10" Foreground="{DynamicResource MenuSubTextBrush}" Margin="10,4,0,4" />
+                    <Button x:Name="FilterAllButton" Style="{StaticResource MenuOptionButton}" Click="OnFilterAllClick">
+                        <Grid>
+                            <TextBlock Text="全部" FontSize="12" Foreground="{DynamicResource MenuTextBrush}" />
+                            <TextBlock x:Name="FilterAllCheck" Text="&#xE73E;" FontFamily="{StaticResource IconFont}"
+                                       FontSize="10" Foreground="{DynamicResource AppAccentBrush}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="FilterInstalledButton" Style="{StaticResource MenuOptionButton}" Click="OnFilterInstalledClick">
+                        <Grid>
+                            <TextBlock Text="已安装" FontSize="12" Foreground="{DynamicResource MenuTextBrush}" />
+                            <TextBlock x:Name="FilterInstalledCheck" Text="&#xE73E;" FontFamily="{StaticResource IconFont}"
+                                       FontSize="10" Foreground="{DynamicResource AppAccentBrush}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="FilterFavButton" Style="{StaticResource MenuOptionButton}" Click="OnFilterFavClick">
+                        <Grid>
+                            <TextBlock Text="仅收藏" FontSize="12" Foreground="{DynamicResource MenuTextBrush}" />
+                            <TextBlock x:Name="FilterFavCheck" Text="&#xE73E;" FontFamily="{StaticResource IconFont}"
+                                       FontSize="10" Foreground="{DynamicResource AppAccentBrush}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" />
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
     </Grid>
 </Window>
-

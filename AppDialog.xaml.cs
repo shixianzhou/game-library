@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -18,51 +18,9 @@ public partial class AppDialog : Window
     private bool _confirmed;
     private bool _infoOnly;
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct WindowRect
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool GetWindowRect(IntPtr hWnd, out WindowRect rect);
-
     private AppDialog()
     {
         InitializeComponent();
-    }
-
-    /// <summary>
-    /// 让弹窗窗口正好铺满宿主窗口在屏幕上的实际范围。
-    /// 最大化时宿主会超出工作区几个像素，用 <see cref="Window.Left"/> / <see cref="Window.ActualWidth"/>
-    /// 推算会漏掉边缘，所以直接取窗口句柄的物理矩形，再按 DPI 换算成 WPF 单位。
-    /// </summary>
-    private static void FitToOwner(Window dialog, Window owner)
-    {
-        var hwnd = new WindowInteropHelper(owner).Handle;
-        if (hwnd != IntPtr.Zero && GetWindowRect(hwnd, out var rect))
-        {
-            var dpi = VisualTreeHelper.GetDpi(owner);
-            var scaleX = dpi.DpiScaleX <= 0 ? 1 : dpi.DpiScaleX;
-            var scaleY = dpi.DpiScaleY <= 0 ? 1 : dpi.DpiScaleY;
-            var width = (rect.Right - rect.Left) / scaleX;
-            var height = (rect.Bottom - rect.Top) / scaleY;
-
-            dialog.WindowStartupLocation = WindowStartupLocation.Manual;
-            dialog.Left = rect.Left / scaleX;
-            dialog.Top = rect.Top / scaleY;
-            dialog.Width = Math.Max(width, 480);
-            dialog.Height = Math.Max(height, 320);
-            return;
-        }
-
-        dialog.Width = Math.Max(owner.ActualWidth, 480);
-        dialog.Height = Math.Max(owner.ActualHeight, 320);
-        dialog.Left = owner.Left;
-        dialog.Top = owner.Top;
     }
 
     private static AppDialog Create(
@@ -79,7 +37,7 @@ public partial class AppDialog : Window
             Owner = owner,
             Title = title,
         };
-        FitToOwner(dialog, owner);
+        DialogChrome.FitToOwner(dialog, owner);
         dialog.TitleText.Text = title;
         dialog.MessageText.Text = message;
         dialog.ConfirmButton.Content = confirmText;
@@ -124,21 +82,14 @@ public partial class AppDialog : Window
     {
         ApplyFrostedBackdrop();
 
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-
         // 铺好磨砂底纹后再淡入：遮罩和卡片各自淡入，窗口本身不参与透明度动画，
         // 这样背景只是逐渐压暗，不会出现整窗一闪的中间帧。
-        Scrim.BeginAnimation(OpacityProperty,
-            new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease });
-        Card.BeginAnimation(OpacityProperty,
-            new DoubleAnimation(1, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease });
-        CardOffset.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(0, TimeSpan.FromMilliseconds(190)) { EasingFunction = ease });
+        DialogChrome.Reveal(Scrim, Card, CardOffset);
         ConfirmButton.Focus();
     }
 
     /// <summary>卡片本身做成磨砂玻璃，背后的主窗口只压暗不模糊。</summary>
-    private void ApplyFrostedBackdrop() => FrostedPanel.Apply(this, Card, 14, 0x92);
+    private void ApplyFrostedBackdrop() => FrostedPanel.Apply(this, Card, 14, 0x3D, System.Windows.Media.Color.FromRgb(0x14, 0x17, 0x10), 0.1);
 
     private void OnConfirmClick(object sender, RoutedEventArgs e) => Accept();
 

@@ -3,7 +3,7 @@ using System.Windows.Controls;
 
 namespace GameLibrary.Controls;
 
-/// <summary>按可用宽度自动排列的卡片网格，最多四列，最后一行不会拉伸变形。</summary>
+/// <summary>按可用宽度自动排列的卡片网格，最多八列，最后一行不会拉伸变形。</summary>
 public sealed class AutoUniformGrid : Panel
 {
     public static readonly DependencyProperty CardHeightProperty = DependencyProperty.Register(
@@ -42,7 +42,7 @@ public sealed class AutoUniformGrid : Panel
     {
         var gap = Gap;
         var min = Math.Max(80, MinCardWidth);
-        return Math.Clamp((int)((width + gap) / (min + gap)), 1, 4);
+        return Math.Clamp((int)((width + gap) / (min + gap)), 1, 8);
     }
 
     protected override Size MeasureOverride(Size availableSize)

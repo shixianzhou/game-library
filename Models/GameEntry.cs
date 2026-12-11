@@ -49,6 +49,9 @@ public sealed class GameEntry
     /// <summary>在“全部游戏”中置顶；可同时置顶多张，PinOrder 越大越靠前。</summary>
     public bool Pinned { get; set; }
 
+    /// <summary>收藏：顶部“收藏”页只显示收藏的游戏。</summary>
+    public bool Favorite { get; set; }
+
     /// <summary>置顶顺序；未置顶为 0，最近置顶的数值最大。</summary>
     public long PinOrder { get; set; }
 
@@ -84,8 +87,18 @@ public sealed class GameEntry
         }
     }
 
+    /// <summary>卡片上显示的标签：不含末尾的“本地游戏 / 客户端 + 服务端”胶囊（该胶囊只留在详情面板）。</summary>
+    [JsonIgnore]
+    public IReadOnlyList<GameTag> CardTags => Tags.Take(Tags.Count - 1).ToList();
+
     [JsonIgnore]
     public bool HasPlayTime => PlayTimeSeconds > 0;
+
+    /// <summary>列表视图里的状态小字：玩过显示时长，没玩过显示最近游玩或“尚未游玩”。</summary>
+    [JsonIgnore]
+    public string ListMetaLabel => HasPlayTime
+        ? PlayTimeLabel
+        : (LastPlayedAt.HasValue ? "最近 " + LastPlayedLabel : "尚未游玩");
 
     /// <summary>卡片名称下方的小字，例如“已玩 · 10时20分钟”“已玩 · 25分钟”。</summary>
     [JsonIgnore]

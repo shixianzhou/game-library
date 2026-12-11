@@ -18,10 +18,25 @@ public static class FrostedPanel
     private const uint CaptureBlt = 0x40000000;
 
     /// <summary>
-    /// 把 <paramref name="panel"/> 的背景换成磨砂底纹。取不到画面时保持原样（调用方应有实色兜底）。
+    /// 全局：是否启用磨砂玻璃。关闭模糊封面背景时置 false，面板改用不透明纯色填充（与纯色主窗口协调）。
+    /// 由 MainWindow.ApplyBackgroundSettings 按 BlurredBackdrop 同步。
     /// </summary>
-    public static void Apply(Window dialog, FrameworkElement panel, double cornerRadius, byte tintAlpha)
+    public static bool GlassEnabled { get; set; } = true;
+
+    private static readonly Color SolidPanelColor = Color.FromRgb(0x10, 0x10, 0x14);
+
+    /// <summary>
+    /// 把 <paramref name="panel"/> 的背景换成磨砂底纹；关闭磨砂时用纯色填充。
+    /// 取不到画面时保持原样（调用方应有实色兜底）。
+    /// </summary>
+    public static void Apply(Window dialog, FrameworkElement panel, double cornerRadius, byte tintAlpha, Color? tint = null, double scrimOpacity = 0)
     {
+        if (!GlassEnabled)
+        {
+            panel.SetCurrentValue(PanelBackgroundProperty(panel), new SolidColorBrush(SolidPanelColor));
+            return;
+        }
+
         try
         {
             if (dialog.Owner is null) return;
@@ -51,7 +66,13 @@ public static class FrostedPanel
             {
                 dc.PushClip(new RectangleGeometry(new Rect(0, 0, width, height), cornerRadius, cornerRadius));
                 dc.DrawRectangle(new ImageBrush(frosted) { Stretch = Stretch.Fill }, null, new Rect(0, 0, width, height));
-                dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(tintAlpha, 0x17, 0x16, 0x14)), null,
+                if (scrimOpacity > 0)
+                {
+                    dc.DrawRectangle(new SolidColorBrush(Color.FromArgb((byte)Math.Round(scrimOpacity * 255), 0x0B, 0x0D, 0x09)), null,
+                        new Rect(0, 0, width, height));
+                }
+                var tintColor = tint ?? Color.FromRgb(0x17, 0x16, 0x14);
+                dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(tintAlpha, tintColor.R, tintColor.G, tintColor.B)), null,
                     new Rect(0, 0, width, height));
                 dc.Pop();
             }

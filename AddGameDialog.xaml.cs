@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -33,8 +33,8 @@ public partial class AddGameDialog : Window
         };
 
         InitializeComponent();
-        Width = Math.Min(920, Math.Max(760, SystemParameters.WorkArea.Width - 40));
-        Height = Math.Min(780, Math.Max(600, SystemParameters.WorkArea.Height - 30));
+        Panel.Width = Math.Min(920, Math.Max(760, SystemParameters.WorkArea.Width - 40));
+        Panel.Height = Math.Min(780, Math.Max(600, SystemParameters.WorkArea.Height - 30));
 
         var editing = original != null;
         Title = editing ? "编辑游戏" : "添加游戏";
@@ -73,27 +73,17 @@ public partial class AddGameDialog : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        // 居中定位发生在 Loaded 之后，延后一轮再收进工作区（避免高 DPI 下底部按钮被挤出屏幕），
-        // 位置定下来之后再取景做磨砂，否则会截到错的区域。
+        // 先让窗口铺满宿主，再延后一轮等面板定位好，之后取景做磨砂，否则会截到错的区域。
+        DialogChrome.FitToOwner(this, Owner);
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
         {
-            ClampToWorkArea();
             FrostedPanel.ClipContent(ContentRoot, 13);
-            FrostedPanel.Apply(this, Panel, 14, 0xA0);
-            Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(140)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            FrostedPanel.Apply(this, Panel, 14, 0x3D, System.Windows.Media.Color.FromRgb(0x14, 0x17, 0x10), 0.1);
+            DialogChrome.Reveal(Scrim, Panel);
         }));
 
         NameBox.Focus();
         NameBox.SelectAll();
-    }
-
-    private void ClampToWorkArea()
-    {
-        var area = SystemParameters.WorkArea;
-        Width = Math.Min(Width, area.Width - 16);
-        Height = Math.Min(Height, area.Height - 16);
-        Left = Math.Clamp(Left, area.Left + 8, Math.Max(area.Left + 8, area.Right - Width - 8));
-        Top = Math.Clamp(Top, area.Top + 8, Math.Max(area.Top + 8, area.Bottom - Height - 8));
     }
 
     private void OnNameChanged(object sender, TextChangedEventArgs e)
@@ -393,25 +383,6 @@ public partial class AddGameDialog : Window
     private void OnCloseClick(object sender, RoutedEventArgs e)
     {
         DialogResult = false;
-    }
-
-    private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton != MouseButton.Left || IsInsideButton(e.OriginalSource as DependencyObject)) return;
-        try { DragMove(); } catch { }
-    }
-
-    private static bool IsInsideButton(DependencyObject? source)
-    {
-        var guard = 0;
-        while (source != null && guard++ < 20)
-        {
-            if (source is ButtonBase) return true;
-            source = source is Visual or System.Windows.Media.Media3D.Visual3D
-                ? VisualTreeHelper.GetParent(source)
-                : LogicalTreeHelper.GetParent(source);
-        }
-        return false;
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)

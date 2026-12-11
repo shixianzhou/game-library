@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -74,6 +74,15 @@ public partial class CoverCropDialog : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        // 先铺满宿主并取景做磨砂，再淡入遮罩与面板；面板定位好之后抓屏才不会错位。
+        DialogChrome.FitToOwner(this, Owner);
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+        {
+            FrostedPanel.Apply(this, Panel, 14, 0x3D, Color.FromRgb(0x14, 0x17, 0x10), 0.1);
+            FrostedPanel.ClipContent(ContentGrid, 14);
+            DialogChrome.Reveal(Scrim, Panel);
+        }));
+
         if (_source == null) return;
 
         _minScale = Math.Max(ViewWidth / _source.PixelWidth, ViewHeight / _source.PixelHeight);

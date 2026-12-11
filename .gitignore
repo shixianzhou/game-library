@@ -31,3 +31,9 @@ crash.log
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 本地验收 / 工作过程产物
+.uitest/
+.workbuddy/
+*.miora
+_settings_footer_now-crop.png

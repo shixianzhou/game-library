@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -26,12 +26,12 @@ public partial class SettingsWindow : Window
 
         InitializeComponent();
         VersionText.Text = AppVersion.Display;
-        Width = Math.Min(960, Math.Max(820, SystemParameters.WorkArea.Width - 56));
-        Height = Math.Min(650, Math.Max(520, SystemParameters.WorkArea.Height - 56));
+        Panel.Width = Math.Min(960, Math.Max(820, SystemParameters.WorkArea.Width - 56));
+        Panel.Height = Math.Min(650, Math.Max(520, SystemParameters.WorkArea.Height - 56));
 
-        SelectDisplayMode(_settings.Background.DisplayMode);
         _accentColor = _settings.Background.AccentColor;
         DynamicColorToggle.IsChecked = _settings.Background.DynamicColor;
+        BlurBackdropToggle.IsChecked = _settings.Background.BlurredBackdrop;
         BuildAccentPalette();
         UpdateAccentHint();
 
@@ -48,31 +48,22 @@ public partial class SettingsWindow : Window
             DisplayMode = source.Background.DisplayMode,
             DynamicColor = source.Background.DynamicColor,
             AccentColor = source.Background.AccentColor,
+            BlurredBackdrop = source.Background.BlurredBackdrop,
         },
     };
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        // 居中定位发生在 Loaded 之后，延后一轮再收进工作区（避免高 DPI 下保存按钮被挤出屏幕），
-        // 位置定下来之后再取景做磨砂，否则会截到错的区域。
+        // 先让窗口铺满宿主，再延后一轮等面板定位好，之后取景做磨砂，否则会截到错的区域。
+        DialogChrome.FitToOwner(this, Owner);
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
         {
-            ClampToWorkArea();
-            FrostedPanel.ClipContent(ContentRoot, 13);
-            FrostedPanel.Apply(this, Panel, 14, 0xA0);
-            Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(140)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            FrostedPanel.ClipContent(ContentRoot, 15);
+            FrostedPanel.Apply(this, Panel, 16, 0x3D, System.Windows.Media.Color.FromRgb(0x14, 0x17, 0x10), 0.1);
+            DialogChrome.Reveal(Scrim, Panel);
         }));
 
         BackgroundNav.Focus();
-    }
-
-    private void ClampToWorkArea()
-    {
-        var area = SystemParameters.WorkArea;
-        Width = Math.Min(Width, area.Width - 16);
-        Height = Math.Min(Height, area.Height - 16);
-        Left = Math.Clamp(Left, area.Left + 8, Math.Max(area.Left + 8, area.Right - Width - 8));
-        Top = Math.Clamp(Top, area.Top + 8, Math.Max(area.Top + 8, area.Bottom - Height - 8));
     }
 
     // =====================================================================
@@ -175,19 +166,6 @@ public partial class SettingsWindow : Window
             : "关闭动态配色后，窗口高亮色固定使用这里的颜色。";
     }
 
-    private void SelectDisplayMode(string mode)
-    {
-        foreach (var item in DisplayModeCombo.Items)
-        {
-            if (item is ComboBoxItem { Content: string text } && text == mode)
-            {
-                DisplayModeCombo.SelectedItem = item;
-                return;
-            }
-        }
-        DisplayModeCombo.SelectedIndex = 0;
-    }
-
     // =====================================================================
     // 版本列表
     // =====================================================================
@@ -203,16 +181,20 @@ public partial class SettingsWindow : Window
 
         foreach (var game in games)
         {
+            var normalBrush = new SolidColorBrush(Color.FromArgb(0x11, 0xFF, 0xFF, 0xFF));
+            var hoverBrush = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
             var row = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(0xB3, 0x17, 0x16, 0x14)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x2E, 0x2D, 0x28)),
+                Background = normalBrush,
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10),
                 Margin = new Thickness(0, 0, 0, 8),
                 ToolTip = game.PrimaryDirectory,
             };
+            row.MouseEnter += (_, _) => row.Background = hoverBrush;
+            row.MouseLeave += (_, _) => row.Background = normalBrush;
 
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(60) });
@@ -251,24 +233,24 @@ public partial class SettingsWindow : Window
             var highlightText = (game.Highlight ?? "").Trim();
             if (highlightText.Length > 0)
             {
+                // 与游戏卡片版本胶囊样式一致：5%白底、主亮色描边、圆角10、Padding 8,2、浅灰字不加粗。
                 var pillText = new TextBlock
                 {
                     Text = highlightText,
                     FontSize = 9.5,
-                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0xC9, 0xCD, 0xBE)),
                 };
-                pillText.SetResourceReference(TextBlock.ForegroundProperty, "AppAccentTextBrush");
 
                 var pill = new Border
                 {
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(6, 1, 6, 1),
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(8, 2, 8, 2),
                     Margin = new Thickness(0, 0, 7, 0),
                     VerticalAlignment = VerticalAlignment.Center,
+                    Background = new SolidColorBrush(Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)),
                     Child = pillText,
                 };
-                pill.SetResourceReference(Border.BackgroundProperty, "AppAccentSoftBrush");
                 pill.SetResourceReference(Border.BorderBrushProperty, "AppAccentBrush");
                 Grid.SetColumn(pill, 0);
                 titleGrid.Children.Add(pill);
@@ -283,6 +265,7 @@ public partial class SettingsWindow : Window
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
             };
+            nameText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF3, 0xF0, 0xE4));
             Grid.SetColumn(nameText, titleColumn);
             titleGrid.Children.Add(nameText);
             info.Children.Add(titleGrid);
@@ -370,10 +353,9 @@ public partial class SettingsWindow : Window
 
     private void OnSaveClick(object sender, RoutedEventArgs e)
     {
-        _settings.Background.DisplayMode =
-            DisplayModeCombo.SelectedItem is ComboBoxItem { Content: string mode } ? mode : "填充";
         _settings.Background.DynamicColor = DynamicColorToggle.IsChecked == true;
         _settings.Background.AccentColor = _accentColor;
+        _settings.Background.BlurredBackdrop = BlurBackdropToggle.IsChecked == true;
         ResultSettings = _settings;
         DialogResult = true;
     }
@@ -381,25 +363,6 @@ public partial class SettingsWindow : Window
     private void OnCancelClick(object sender, RoutedEventArgs e) => DialogResult = false;
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => DialogResult = false;
-
-    private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton != MouseButton.Left || IsInsideButton(e.OriginalSource as DependencyObject)) return;
-        try { DragMove(); } catch { }
-    }
-
-    private static bool IsInsideButton(DependencyObject? source)
-    {
-        var guard = 0;
-        while (source != null && guard++ < 20)
-        {
-            if (source is ButtonBase) return true;
-            source = source is Visual or System.Windows.Media.Media3D.Visual3D
-                ? VisualTreeHelper.GetParent(source)
-                : LogicalTreeHelper.GetParent(source);
-        }
-        return false;
-    }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {

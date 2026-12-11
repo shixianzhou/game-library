@@ -15,4 +15,7 @@ public sealed class BackgroundSettings
 
     /// <summary>关闭动态配色时使用的高亮色，#RRGGBB。</summary>
     public string AccentColor { get; set; } = "#80A94E";
+
+    /// <summary>窗口背景使用当前游戏封面生成模糊图；关闭后回落到纯色背景。</summary>
+    public bool BlurredBackdrop { get; set; } = true;
 }
