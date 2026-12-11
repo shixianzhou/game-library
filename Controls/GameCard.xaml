@@ -9,19 +9,9 @@
     <Grid>
         <Border x:Name="CardBorder"
                 Background="{StaticResource GlassTintWhiteBrush}"
-                BorderThickness="1"
+                BorderThickness="0"
                 CornerRadius="10"
                 ClipToBounds="True">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="BorderBrush" Value="{StaticResource GlassBorderBrush}" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsSelected, ElementName=Root}" Value="True">
-                            <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
             <Grid Margin="1">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="120" />
@@ -194,6 +184,26 @@
                         IsHitTestVisible="False"
                         Opacity="0" />
             </Grid>
+        </Border>
+
+        <!-- 描边独立成层，z 序压在卡片内容（含封面）之上。
+             避免封面自绘用浮点 ActualWidth 裁剪时盖住顶部 1px 描边，
+             导致某些窗口宽度下绿线只在圆角两端可见、直线段被遮挡。 -->
+        <Border x:Name="OutlineOverlay"
+                BorderThickness="1"
+                CornerRadius="10"
+                Background="Transparent"
+                IsHitTestVisible="False">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{StaticResource GlassBorderBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSelected, ElementName=Root}" Value="True">
+                            <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
         </Border>
 
         <Grid.ContextMenu>

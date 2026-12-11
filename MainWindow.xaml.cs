@@ -41,6 +41,8 @@ public partial class MainWindow : Window
     private string? _loadWarning;
     private double _windowedWidth;
     private double _windowedHeight;
+    private double _windowedLeft;
+    private double _windowedTop;
     private WindowState _lastWindowState = WindowState.Normal;
     private bool _fullscreen;
     private double _restoreLeft, _restoreTop, _restoreWidth, _restoreHeight;
@@ -74,6 +76,7 @@ public partial class MainWindow : Window
         _toastTimer.Tick += OnToastTick;
         _accentTimer.Tick += OnAccentTimerTick;
         SizeChanged += OnWindowSizeChanged;
+        LocationChanged += OnWindowLocationChanged;
         Activated += (_, _) => UpdateFullscreenTopmost();
         Deactivated += (_, _) => UpdateFullscreenTopmost();
         AppDomain.CurrentDomain.ProcessExit += (_, _) => SetTaskbarVisible(true);
@@ -112,6 +115,12 @@ public partial class MainWindow : Window
     {
         if (_loaded) return;
         _loaded = true;
+
+        // 记下首次显示时的窗口化基准（位置 + 尺寸），供进入假全屏 / 系统 Snap 后精确还原。
+        _windowedLeft = Left;
+        _windowedTop = Top;
+        if (ActualWidth >= MinWidth) _windowedWidth = ActualWidth;
+        if (ActualHeight >= MinHeight) _windowedHeight = ActualHeight;
 
         FrostedPanel.ClipContent(DetailContentRoot, 15);
 
@@ -641,13 +650,16 @@ public partial class MainWindow : Window
         RefreshDetail();
         ShowToast(result.Message);
 
-        // 服务端是后台进程，启动后保持启动器可见；客户端才收起窗口，等游戏退出再还原。
+        // 服务端是后台进程，启动后保持启动器可见；客户端启动成功即收起窗口。
+        // A 方案：最小化不再以"进程是否仍存活"为前提——台改登录器这类引导器
+        // 派生真进程后会秒退，旧逻辑据此判定"没盯上进程"就永不最小化。
         if (server)
         {
             TrackServerSession(game, result.Process);
         }
-        else if (TrackPlaySession(game, result.Process))
+        else
         {
+            TrackPlaySession(game, result.Process);
             MinimizeForPlay();
         }
     }
@@ -800,13 +812,18 @@ public partial class MainWindow : Window
         var elapsed = DateTime.Now - session.StartedAt;
         if (_closing) return;
 
+        // 引导器型游戏（如台改登录器）派生真进程后自己秒退，Exited 几乎立刻触发。
+        // 这种极短会话不代表"游戏玩完了"，不能用它把刚最小化的窗口还原回来（否则
+        // 等于没最小化）。真正的游戏进程不在跟踪范围内，此时由用户手动还原窗口。
+        var bootstrapExit = elapsed.TotalSeconds < 3;
+
         // Exited 在后台线程触发，回到 UI 线程再改数据和界面。
         try
         {
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 CommitPlayTime(session.GameId, elapsed);
-                if (lastSession) RestoreAfterPlay();
+                if (lastSession && !bootstrapExit) RestoreAfterPlay();
             }));
         }
         catch
@@ -1299,10 +1316,22 @@ public partial class MainWindow : Window
         if (!_loaded) return;
         if (!_fullscreen)
         {
-            _restoreLeft = Left;
-            _restoreTop = Top;
-            _restoreWidth = ActualWidth >= MinWidth ? ActualWidth : _windowedWidth;
-            _restoreHeight = ActualHeight >= MinHeight ? ActualHeight : _windowedHeight;
+            // 一律用「窗口化基准」作为还原目标，绝不读 Left/ActualWidth：
+            // 若此刻是被 Windows Snap 成 Maximized，那些值已被改成整屏坐标/尺寸，
+            // 存下来会导致退出后窗口尺寸完全变样。
+            _restoreLeft = _windowedLeft;
+            _restoreTop = _windowedTop;
+            _restoreWidth = _windowedWidth >= MinWidth ? _windowedWidth : MinWidth;
+            _restoreHeight = _windowedHeight >= MinHeight ? _windowedHeight : MinHeight;
+        }
+
+        // 若由系统最大化（Snap / Win+↑ / 双击标题栏）进入，先退回 Normal 再手动铺满，
+        // 这样退出全屏时能精确回到窗口化基准，而不是系统的 RestoreBounds。
+        if (WindowState == WindowState.Maximized)
+        {
+            _applyingWindowedSize = true;
+            WindowState = WindowState.Normal;
+            _applyingWindowedSize = false;
         }
 
         _fullscreen = true;
@@ -1374,6 +1403,16 @@ public partial class MainWindow : Window
         var previous = _lastWindowState;
         _lastWindowState = WindowState;
 
+        // 把系统级最大化（拖到屏幕顶部 Snap / Win+↑ / 双击标题栏）统一接管成应用假全屏。
+        // 否则 WindowState.Maximized 与 _fullscreen 两套状态会打架：按钮图标显示"最大化"
+        // 实际却已最大化，再点一次进入假全屏时会把整屏尺寸当成还原尺寸，退出后尺寸错乱。
+        if (_loaded && !_fullscreen && WindowState == WindowState.Maximized
+            && previous != WindowState.Maximized)
+        {
+            EnterFullscreen();
+            return;
+        }
+
         if (WindowState == WindowState.Normal && previous == WindowState.Maximized && _loaded)
         {
             _applyingWindowedSize = true;
@@ -1422,6 +1461,15 @@ public partial class MainWindow : Window
         if (_fullscreen || !_loaded || _applyingWindowedSize || WindowState != WindowState.Normal) return;
         _windowedWidth = ActualWidth;
         _windowedHeight = ActualHeight;
+    }
+
+    private void OnWindowLocationChanged(object? sender, EventArgs e)
+    {
+        // 只在正常窗口态记录位置。最大化 / 全屏时 Left/Top 是整屏坐标（甚至负数），
+        // 记下来会把「还原位置」污染成屏幕左上角。
+        if (_fullscreen || !_loaded || _applyingWindowedSize || WindowState != WindowState.Normal) return;
+        _windowedLeft = Left;
+        _windowedTop = Top;
     }
 
     private void UpdateMaximizeGlyph()
@@ -1485,7 +1533,9 @@ public partial class MainWindow : Window
         // 这样无论是拖动边框还是被系统改过尺寸，都能记下来。
         var bounds = _fullscreen
             ? new Rect(_restoreLeft, _restoreTop, _restoreWidth, _restoreHeight)
-            : new Rect(Left, Top, ActualWidth, ActualHeight);
+            : WindowState == WindowState.Maximized
+                ? new Rect(_windowedLeft, _windowedTop, _windowedWidth, _windowedHeight)
+                : new Rect(Left, Top, ActualWidth, ActualHeight);
         if (bounds.Width >= MinWidth && bounds.Height >= MinHeight)
         {
             _data.Window.Width = bounds.Width;

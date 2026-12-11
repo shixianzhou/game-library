@@ -14,9 +14,9 @@
     <Product>本地游戏库</Product>
     <AssemblyTitle>本地游戏库</AssemblyTitle>
     <Description>本地游戏收藏与一键启动工具</Description>
-    <Version>1.5.2</Version>
-    <AssemblyVersion>1.5.2.0</AssemblyVersion>
-    <FileVersion>1.5.2.0</FileVersion>
+    <Version>1.5.3</Version>
+    <AssemblyVersion>1.5.3.0</AssemblyVersion>
+    <FileVersion>1.5.3.0</FileVersion>
     <Copyright>Copyright © 2026</Copyright>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
