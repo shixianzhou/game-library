@@ -47,18 +47,40 @@ public partial class GameCard : UserControl
 
     public static readonly DependencyProperty IsFavoriteProperty = DependencyProperty.Register(
         nameof(IsFavorite), typeof(bool), typeof(GameCard),
-        new PropertyMetadata(false, (d, e) =>
-        {
-            var card = (GameCard)d;
-            card.FavoriteBadge.Visibility = (bool)e.NewValue ? Visibility.Visible : Visibility.Collapsed;
-            card.UpdateMissingBadge();
-        }));
+        new PropertyMetadata(false, (d, _) => ((GameCard)d).UpdateBadges()));
 
     /// <summary>封面右上角的收藏标识。</summary>
     public bool IsFavorite
     {
         get => (bool)GetValue(IsFavoriteProperty);
         set => SetValue(IsFavoriteProperty, value);
+    }
+
+    public static readonly DependencyProperty IsPinnedProperty = DependencyProperty.Register(
+        nameof(IsPinned), typeof(bool), typeof(GameCard),
+        new PropertyMetadata(false, (d, _) =>
+        {
+            var card = (GameCard)d;
+            card.UpdateBadges();
+            card.UpdatePinBadgeTip();
+        }));
+
+    /// <summary>该游戏的封面是否被固定为背景（图钉角标）。</summary>
+    public bool IsPinned
+    {
+        get => (bool)GetValue(IsPinnedProperty);
+        set => SetValue(IsPinnedProperty, value);
+    }
+
+    public static readonly DependencyProperty CanPinBackdropProperty = DependencyProperty.Register(
+        nameof(CanPinBackdrop), typeof(bool), typeof(GameCard),
+        new PropertyMetadata(true, (d, _) => ((GameCard)d).UpdatePinBadgeTip()));
+
+    /// <summary>当前设置是否允许固定背景（模糊关闭时置灰菜单项）。</summary>
+    public bool CanPinBackdrop
+    {
+        get => (bool)GetValue(CanPinBackdropProperty);
+        set => SetValue(CanPinBackdropProperty, value);
     }
 
     public event EventHandler<GameCardActionEventArgs>? Selected;
@@ -72,6 +94,24 @@ public partial class GameCard : UserControl
     {
         InitializeComponent();
         CardBorder.SizeChanged += (_, _) => ApplyCardClip();
+    }
+
+    /// <summary>悬浮时整卡轻微浮起：放大 + 描边柔光，选中描边随根 Grid 一起缩放。</summary>
+    private void OnMouseEnter(object sender, MouseEventArgs e) => AnimateHover(1.03, 0.28);
+
+    private void OnMouseLeave(object sender, MouseEventArgs e) => AnimateHover(1.0, 0.0);
+
+    private void AnimateHover(double scale, double glowOpacity)
+    {
+        var duration = TimeSpan.FromMilliseconds(150);
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        CardScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(scale, duration) { EasingFunction = easing });
+        CardScale.BeginAnimation(ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(scale, duration) { EasingFunction = easing });
+        GlowBorder.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(glowOpacity, duration) { EasingFunction = easing });
     }
 
     private void ApplyCardClip()
@@ -89,17 +129,31 @@ public partial class GameCard : UserControl
         card.ServerButton.Visibility = card.Game?.IsSeparated == true ? Visibility.Visible : Visibility.Collapsed;
         card.MenuLaunchServer.Visibility = card.ServerButton.Visibility;
         card.CardMenu.DataContext = e.NewValue;
-        card.UpdateMissingBadge();
+        card.UpdateBadges();
+        card.UpdatePinBadgeTip();
     }
 
     /// <summary>外部改过启动程序后，让卡片重新判断一次是否缺失。</summary>
-    public void RefreshReadiness() => UpdateMissingBadge();
+    public void RefreshReadiness() => UpdateBadges();
 
-    /// <summary>目录或手动指定的启动程序不存在时，在封面上提示“程序缺失”。</summary>
-    private void UpdateMissingBadge()
+    /// <summary>
+    /// 右上角三个角标统一排布：图钉占最上，爱心次之，缺失最后；
+    /// 谁不存在就省掉它的槽位、后面的依次上移补齐。
+    /// </summary>
+    private void UpdateBadges()
     {
-        // 收藏爱心在 (8,8)，缺失图标与它同列垂直对齐：有爱心时下移 32px，没有爱心时占爱心位置。
-        MissingBadge.Margin = IsFavorite ? new Thickness(0, 40, 8, 0) : new Thickness(0, 8, 8, 0);
+        const double slot = 32;
+        double top = 8;
+
+        PinBadge.Visibility = IsPinned ? Visibility.Visible : Visibility.Collapsed;
+        if (IsPinned) top += slot;
+
+        FavoriteBadge.Visibility = IsFavorite ? Visibility.Visible : Visibility.Collapsed;
+        if (IsFavorite)
+        {
+            FavoriteBadge.Margin = new Thickness(0, top, 8, 0);
+            top += slot;
+        }
 
         if (Game == null)
         {
@@ -109,7 +163,16 @@ public partial class GameCard : UserControl
 
         var ready = LaunchReadiness.TryCheck(Game, out var reason);
         MissingBadge.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        MissingBadge.Margin = new Thickness(0, top, 8, 0);
         MissingBadge.ToolTip = ready ? null : reason + "\n\n右键卡片可编辑并重新指定启动程序。";
+    }
+
+    /// <summary>图钉角标提示：关模糊时说明固定状态仍在但暂不生效。</summary>
+    private void UpdatePinBadgeTip()
+    {
+        PinBadge.ToolTip = IsPinned
+            ? (CanPinBackdrop ? "背景已固定为这款游戏" : "背景已固定，开启模糊封面背景后生效")
+            : null;
     }
 
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

@@ -9,6 +9,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using GameLibrary.Controls;
 using GameLibrary.Models;
@@ -51,6 +52,8 @@ public partial class MainWindow : Window
     /// <summary>背景模糊图代号：异步算完后只应用最新一次。</summary>
     private int _backdropVersion;
     private string? _backdropPath;
+    /// <summary>当前背景对应的来源键（封面路径或预设封面的 gameId），避免同一来源重复渲染。</summary>
+    private string? _backdropSourceKey;
 
     /// <summary>页面左右留白，随窗口宽度等比缩放。</summary>
     private double _pagePadding = -1;
@@ -144,6 +147,9 @@ public partial class MainWindow : Window
         _featured = ResolveFeatured();
         RefreshCards();
         RefreshDetail();
+        // 数据变更（增删/编辑/导入/收藏）可能改变固定目标或其封面，统一重算背景；
+        // 来源没变时会被 sourceKey 去重挡掉，无额外开销。
+        UpdateBackdrop();
     }
 
     private GameEntry? ResolveFeatured()
@@ -193,8 +199,18 @@ public partial class MainWindow : Window
         return pills;
     }
 
+    /// <summary>当前被固定为背景的游戏 Id（不存在或未固定时为 null）。</summary>
+    private Guid? PinnedBackdropId => _data.Settings.Background.PinnedBackdropGameId;
+
     private void RefreshCards()
     {
+        // 固定目标若已不在库中，清除固定，避免图钉角标和背景停留在失效游戏上。
+        var pinnedId = PinnedBackdropId;
+        if (pinnedId.HasValue && _data.Games.All(g => g.Id != pinnedId.Value))
+            _data.Settings.Background.PinnedBackdropGameId = null;
+
+        var canPin = _data.Settings.Background.BlurredBackdrop;
+        var pinId = PinnedBackdropId;
         GamesPanel.Children.Clear();
         ListPanel.Children.Clear();
         var searching = _searchText.Length > 0;
@@ -241,15 +257,25 @@ public partial class MainWindow : Window
         foreach (var game in ordered)
         {
             var selected = _featured != null && _featured.Id == game.Id;
+            var pinned = pinId.HasValue && pinId.Value == game.Id;
             if (_listView)
             {
-                var row = new GameListRow { Game = game, IsSelected = selected, IsFavorite = game.Favorite, Margin = new Thickness(0, 0, 0, 8) };
+                var row = new GameListRow
+                {
+                    Game = game, IsSelected = selected, IsFavorite = game.Favorite,
+                    IsPinned = pinned, CanPinBackdrop = canPin,
+                    Margin = new Thickness(0, 0, 0, 8),
+                };
                 WireRow(row);
                 ListPanel.Children.Add(row);
             }
             else
             {
-                var card = new GameCard { Game = game, IsSelected = selected, IsFavorite = game.Favorite };
+                var card = new GameCard
+                {
+                    Game = game, IsSelected = selected, IsFavorite = game.Favorite,
+                    IsPinned = pinned, CanPinBackdrop = canPin,
+                };
                 WireCard(card);
                 GamesPanel.Children.Add(card);
             }
@@ -405,6 +431,37 @@ public partial class MainWindow : Window
         row.OpenFolderRequested += (_, args) => OpenGameFolder(args.Game);
     }
 
+    /// <summary>
+    /// 固定 / 取消固定某游戏的背景（入口：详情面板顶部图钉按钮）。
+    /// 全局唯一：再固定别的游戏会自动改锁到新游戏。只影响背景，主色继续跟随当前选中游戏。
+    /// </summary>
+    private void TogglePinnedBackdrop(GameEntry game)
+    {
+        if (!_data.Settings.Background.BlurredBackdrop) return;
+
+        var pinned = PinnedBackdropId;
+        var nowPinned = pinned.HasValue && pinned.Value == game.Id;
+        _data.Settings.Background.PinnedBackdropGameId = nowPinned ? null : game.Id;
+
+        SaveLibrary();
+        RefreshCards();
+        RefreshDetail();
+        UpdateBackdrop();
+        ShowToast(nowPinned ? "已取消固定背景" : $"已固定「{game.Name}」的背景");
+    }
+
+    /// <summary>详情面板顶部图钉按钮：固定/取消当前游戏的背景。</summary>
+    private void OnPinBackdropClick(object sender, RoutedEventArgs e)
+    {
+        if (_featured == null) return;
+        if (!_data.Settings.Background.BlurredBackdrop)
+        {
+            ShowToast("请先开启「模糊封面背景」，再固定背景");
+            return;
+        }
+        TogglePinnedBackdrop(_featured);
+    }
+
     /// <summary>网格 / 列表视图切换。</summary>
     private void OnViewToggleClick(object sender, RoutedEventArgs e)
     {
@@ -426,6 +483,10 @@ public partial class MainWindow : Window
 
         if (!hasSelection)
         {
+            PinBackdropGlyph.Fill = Brushes.Transparent;
+            PinBackdropGlyph.Stroke = (Brush)FindResource("MutedBrush");
+            PinBackdropButton.IsEnabled = false;
+            PinBackdropButton.ToolTip = "固定背景";
             DetailEmptyText.Text = _data.Games.Count == 0
                 ? "游戏库还是空的，先添加一款游戏。"
                 : _showFavorites && _data.Games.All(g => !g.Favorite)
@@ -457,6 +518,17 @@ public partial class MainWindow : Window
             ? (Brush)FindResource("AppAccentBrush")
             : (Brush)FindResource("MutedBrush");
         FavoriteButton.ToolTip = game.Favorite ? "取消收藏" : "收藏";
+
+        // 固定按钮：已固定填实心主色、未固定空心灰（与收藏爱心同款切换）。
+        // 关模糊时按钮仍可点击，由 OnPinBackdropClick 弹 Toast 说明原因（禁用态反而没有反馈）。
+        var pinId = PinnedBackdropId;
+        var isPinned = pinId.HasValue && pinId.Value == game.Id;
+        PinBackdropGlyph.Fill = isPinned ? (Brush)FindResource("AppAccentBrush") : Brushes.Transparent;
+        PinBackdropGlyph.Stroke = isPinned
+            ? (Brush)FindResource("AppAccentBrush")
+            : (Brush)FindResource("MutedBrush");
+        PinBackdropButton.IsEnabled = true;
+        PinBackdropButton.ToolTip = isPinned ? "取消固定背景" : "固定背景";
     }
 
     private void SetTab(bool favorites)
@@ -744,6 +816,7 @@ public partial class MainWindow : Window
         {
             // 拿不到进程句柄时不统计时长，不影响启动本身。
             lock (_playSessionGate) _playSessions.Remove(process);
+            TryDisposeProcess(process);
             return false;
         }
 
@@ -781,6 +854,7 @@ public partial class MainWindow : Window
         catch
         {
             lock (_playSessionGate) _serverSessions.Remove(process);
+            TryDisposeProcess(process);
             return;
         }
 
@@ -797,6 +871,7 @@ public partial class MainWindow : Window
     private void RemoveServerSession(Process process)
     {
         lock (_playSessionGate) _serverSessions.Remove(process);
+        TryDisposeProcess(process);
     }
 
     private void OnPlaySessionEnded(Process process)
@@ -808,6 +883,8 @@ public partial class MainWindow : Window
             if (!_playSessions.Remove(process, out session)) return;
             lastSession = _playSessions.Count == 0;
         }
+
+        TryDisposeProcess(process);
 
         var elapsed = DateTime.Now - session.StartedAt;
         if (_closing) return;
@@ -850,22 +927,44 @@ public partial class MainWindow : Window
     /// <summary>关闭程序时游戏还在运行：把进行中的会话结算掉再退出。</summary>
     private void SettlePlaySessions()
     {
-        List<PlaySession> sessions;
+        List<KeyValuePair<Process, PlaySession>> sessions;
         lock (_playSessionGate)
         {
             if (_playSessions.Count == 0) return;
-            sessions = _playSessions.Values.ToList();
+            sessions = _playSessions.ToList();
             _playSessions.Clear();
         }
 
         var now = DateTime.Now;
-        foreach (var session in sessions)
+        foreach (var kv in sessions)
         {
+            var session = kv.Value;
             var seconds = (long)Math.Round((now - session.StartedAt).TotalSeconds);
-            if (seconds <= 0) continue;
-            var game = _data.Games.FirstOrDefault(g => g.Id == session.GameId);
-            if (game != null) game.PlayTimeSeconds += seconds;
+            if (seconds > 0)
+            {
+                var game = _data.Games.FirstOrDefault(g => g.Id == session.GameId);
+                if (game != null) game.PlayTimeSeconds += seconds;
+            }
+            TryDisposeProcess(kv.Key);
         }
+
+        // 服务端会话同样持有 Process 句柄，关闭时一并释放。
+        List<Process> serverProcesses;
+        lock (_playSessionGate)
+        {
+            serverProcesses = _serverSessions.Keys.ToList();
+            _serverSessions.Clear();
+        }
+        foreach (var p in serverProcesses) TryDisposeProcess(p);
+    }
+
+    /// <summary>
+    /// 释放 Process 持有的原生进程句柄与事件等待句柄。
+    /// EnableRaisingEvents=true 会注册内核等待对象，会话结束后不释放会随反复启动游戏累积。
+    /// </summary>
+    private static void TryDisposeProcess(Process process)
+    {
+        try { process.Dispose(); } catch { /* 进程已退出或句柄已释放时忽略 */ }
     }
 
     private void AddGame(Window? owner = null)
@@ -1034,7 +1133,10 @@ public partial class MainWindow : Window
         else ScheduleAccentRefresh();
     }
 
-    /// <summary>当前选中游戏变了：异步生成封面模糊图，淡入替换窗口背景。</summary>
+    /// <summary>
+    /// 生成背景模糊图并淡入替换。来源优先级：被固定的游戏 → 当前选中游戏；
+    /// 有自定义封面用封面，没有则用该游戏的预设封面（离屏渲染后模糊）。
+    /// </summary>
     private async void UpdateBackdrop()
     {
         var version = ++_backdropVersion;
@@ -1045,19 +1147,37 @@ public partial class MainWindow : Window
             return;
         }
 
-        var path = _featured?.CoverPathResolved;
-        if (string.IsNullOrWhiteSpace(path))
+        // 固定背景优先；固定目标失效（已删除）时 RefreshCards 会清除它，这里自然回落到 _featured。
+        var pinnedId = PinnedBackdropId;
+        var game = pinnedId.HasValue
+            ? _data.Games.FirstOrDefault(g => g.Id == pinnedId.Value) ?? _featured
+            : _featured;
+
+        if (game == null)
         {
             ClearBackdrop();
             return;
         }
 
-        if (path == _backdropPath) return;
+        var path = game.CoverPathResolved;
+        var hasCover = !string.IsNullOrWhiteSpace(path);
+        // 来源键同时区分「固定 / 非固定」和封面路径，避免固定到无封面游戏时键与选中态相同而跳过。
+        var sourceKey = (pinnedId.HasValue ? "pinned:" : "featured:")
+            + (hasCover ? path : "preset:" + game.Id);
+        if (sourceKey == _backdropSourceKey) return;
 
-        var bitmap = await Task.Run(() => BackdropBlur.Create(path));
+        // 预设封面是矢量绘制，RenderTargetBitmap 必须在 UI 线程生成；先解码好再交给后台做纯像素模糊。
+        BitmapSource? preset = null;
+        if (!hasCover)
+            preset = ArtworkView.RenderPresetBackdrop(game.Name, game.Id.ToString());
+
+        var bitmap = preset != null
+            ? await Task.Run(() => BackdropBlur.Create(preset))
+            : await Task.Run(() => BackdropBlur.Create(path));
         if (bitmap == null || version != _backdropVersion) return;
 
         _backdropPath = path;
+        _backdropSourceKey = sourceKey;
         CrossFadeBackdrop(bitmap);
     }
 
@@ -1086,6 +1206,7 @@ public partial class MainWindow : Window
     private void ClearBackdrop()
     {
         _backdropPath = null;
+        _backdropSourceKey = null;
         BackdropImage.BeginAnimation(UIElement.OpacityProperty, null);
         BackdropImage.Source = null;
         BackdropImage.Opacity = 0;

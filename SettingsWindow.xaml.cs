@@ -49,6 +49,7 @@ public partial class SettingsWindow : Window
             DynamicColor = source.Background.DynamicColor,
             AccentColor = source.Background.AccentColor,
             BlurredBackdrop = source.Background.BlurredBackdrop,
+            PinnedBackdropGameId = source.Background.PinnedBackdropGameId,
         },
     };
 

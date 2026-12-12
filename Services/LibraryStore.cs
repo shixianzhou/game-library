@@ -214,6 +214,12 @@ public sealed class LibraryStore
         }
         data.Games = normalized;
 
+        // 固定背景指向的游戏已被删除或配置里根本不存在时，清除固定，回落到跟随选中游戏。
+        // 放在 Id 规范化之后判断，确保用的是规范化后的有效 Id。
+        var pinnedId = data.Settings.Background.PinnedBackdropGameId;
+        if (pinnedId.HasValue && !normalized.Any(g => g.Id == pinnedId.Value))
+            data.Settings.Background.PinnedBackdropGameId = null;
+
         // 兼容旧数据：置顶项必须带有效顺序；多个置顶按原列表顺序补序号。
         long pinSeed = DateTimeOffset.UtcNow.Ticks;
         for (int i = 0; i < normalized.Count; i++)

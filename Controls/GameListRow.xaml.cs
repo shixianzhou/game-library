@@ -33,13 +33,40 @@ public partial class GameListRow : UserControl
 
     public static readonly DependencyProperty IsFavoriteProperty = DependencyProperty.Register(
         nameof(IsFavorite), typeof(bool), typeof(GameListRow),
-        new PropertyMetadata(false, OnIsFavoriteChanged));
+        new PropertyMetadata(false, (d, _) => ((GameListRow)d).UpdateBadges()));
 
     /// <summary>缩略图右上角的收藏标识。</summary>
     public bool IsFavorite
     {
         get => (bool)GetValue(IsFavoriteProperty);
         set => SetValue(IsFavoriteProperty, value);
+    }
+
+    public static readonly DependencyProperty IsPinnedProperty = DependencyProperty.Register(
+        nameof(IsPinned), typeof(bool), typeof(GameListRow),
+        new PropertyMetadata(false, (d, _) =>
+        {
+            var row = (GameListRow)d;
+            row.UpdateBadges();
+            row.UpdatePinBadgeTip();
+        }));
+
+    /// <summary>该游戏的封面是否被固定为背景（图钉角标）。</summary>
+    public bool IsPinned
+    {
+        get => (bool)GetValue(IsPinnedProperty);
+        set => SetValue(IsPinnedProperty, value);
+    }
+
+    public static readonly DependencyProperty CanPinBackdropProperty = DependencyProperty.Register(
+        nameof(CanPinBackdrop), typeof(bool), typeof(GameListRow),
+        new PropertyMetadata(true, (d, _) => ((GameListRow)d).UpdatePinBadgeTip()));
+
+    /// <summary>当前设置是否允许固定背景（模糊关闭时置灰菜单项）。</summary>
+    public bool CanPinBackdrop
+    {
+        get => (bool)GetValue(CanPinBackdropProperty);
+        set => SetValue(CanPinBackdropProperty, value);
     }
 
     public event EventHandler<GameCardActionEventArgs>? Selected;
@@ -60,35 +87,59 @@ public partial class GameListRow : UserControl
         row.DataContext = e.NewValue;
         row.MenuLaunchServer.Visibility = row.Game?.IsSeparated == true ? Visibility.Visible : Visibility.Collapsed;
         row.RowMenu.DataContext = e.NewValue;
-        row.UpdateMissingBadge();
+        row.UpdateBadges();
+        row.UpdatePinBadgeTip();
     }
 
-    private static void OnIsFavoriteChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-    {
-        var row = (GameListRow)d;
-        if (row.FavoriteBadge == null) return;
-        row.FavoriteBadge.Visibility = (bool)e.NewValue ? Visibility.Visible : Visibility.Collapsed;
-        row.UpdateMissingBadge();
-    }
+    public void RefreshReadiness() => UpdateBadges();
 
-    public void RefreshReadiness() => UpdateMissingBadge();
-
-    private void UpdateMissingBadge()
+    /// <summary>
+    /// 缩略图右上角三个角标横排：从左到右依次为图钉 → 爱心 → 缺失，整组靠右上角对齐；
+    /// 不存在的角标省掉槽位，剩下的往右靠补齐。
+    /// </summary>
+    private void UpdateBadges()
     {
         if (MissingBadge == null) return;
 
-        // 有收藏标识时把缺失图标挪到它下方，没有时直接占 (3,3)。
-        MissingBadge.Margin = IsFavorite ? new Thickness(0, 24, 3, 0) : new Thickness(0, 3, 3, 0);
+        const double slot = 21;   // 角标宽 18 + 间距 3
+        double right = 3;         // 从右上角起排布，从右往左依次：缺失 → 爱心 → 图钉
 
         if (Game == null)
         {
             MissingBadge.Visibility = Visibility.Collapsed;
-            return;
+        }
+        else
+        {
+            var ready = LaunchReadiness.TryCheck(Game, out var reason);
+            MissingBadge.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+            MissingBadge.ToolTip = ready ? null : reason + "\n\n右键可编辑并重新指定启动程序。";
+        }
+        if (MissingBadge.Visibility == Visibility.Visible)
+        {
+            MissingBadge.Margin = new Thickness(0, 3, right, 0);
+            right += slot;
         }
 
-        var ready = LaunchReadiness.TryCheck(Game, out var reason);
-        MissingBadge.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
-        MissingBadge.ToolTip = ready ? null : reason + "\n\n右键可编辑并重新指定启动程序。";
+        FavoriteBadge.Visibility = IsFavorite ? Visibility.Visible : Visibility.Collapsed;
+        if (IsFavorite)
+        {
+            FavoriteBadge.Margin = new Thickness(0, 3, right, 0);
+            right += slot;
+        }
+
+        PinBadge.Visibility = IsPinned ? Visibility.Visible : Visibility.Collapsed;
+        if (IsPinned)
+        {
+            PinBadge.Margin = new Thickness(0, 3, right, 0);
+        }
+    }
+
+    /// <summary>图钉角标提示：关模糊时说明固定状态仍在但暂不生效。</summary>
+    private void UpdatePinBadgeTip()
+    {
+        PinBadge.ToolTip = IsPinned
+            ? (CanPinBackdrop ? "背景已固定为这款游戏" : "背景已固定，开启模糊封面背景后生效")
+            : null;
     }
 
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

@@ -13,7 +13,22 @@ namespace GameLibrary.Controls;
 public sealed class ArtworkView : FrameworkElement
 {
     private static readonly Dictionary<string, ImageSource?> ImageCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, BitmapSource?> PresetBackdropCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object CacheGate = new();
+
+    /// <summary>
+    /// 缓存超限时淘汰最早插入的四分之一，而不是一次性清空。
+    /// Dictionary 在 .NET 上保持插入顺序，取 Keys 前段即为最旧的条目；
+    /// 这样避免“清光后瞬间重新解码全部封面”造成的卡顿与内存抖动。
+    /// 调用方须持有 CacheGate。
+    /// </summary>
+    private static void TrimCache<T>(Dictionary<string, T> cache, int limit)
+    {
+        if (cache.Count <= limit) return;
+        var dropCount = Math.Max(1, limit / 4);
+        foreach (var key in cache.Keys.Take(dropCount).ToList())
+            cache.Remove(key);
+    }
 
     public static readonly DependencyProperty GameNameProperty = DependencyProperty.Register(
         nameof(GameName), typeof(string), typeof(ArtworkView),
@@ -108,6 +123,46 @@ public sealed class ArtworkView : FrameworkElement
 
     private static void OnVisualChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((ArtworkView)d).InvalidateVisual();
+
+    /// <summary>
+    /// 把游戏对应的预设封面离屏渲染成位图，供无自定义封面的游戏当模糊背景源。
+    /// 复用屏幕上的同一套 DrawScene（主视觉风格），保证背景与卡片封面观感一致；
+    /// 按游戏名 + 种子稳定生成并缓存。必须在 UI 线程调用（RenderTargetBitmap 受 DispatcherObject 限制）。
+    /// </summary>
+    public static BitmapSource? RenderPresetBackdrop(string? gameName, string? seedText, int width = 480, int height = 270)
+    {
+        var cacheKey = $"{width}x{height}|{seedText}|{gameName}";
+        lock (CacheGate)
+        {
+            if (PresetBackdropCache.TryGetValue(cacheKey, out var cached)) return cached;
+        }
+
+        try
+        {
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                var rect = new Rect(0, 0, width, height);
+                var seed = StableHash((seedText ?? "") + "|" + (gameName ?? ""));
+                DrawScene(dc, rect, seed, isHero: true);
+            }
+
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            bitmap.Freeze();
+
+            lock (CacheGate)
+            {
+                TrimCache(PresetBackdropCache, 24);
+                PresetBackdropCache[cacheKey] = bitmap;
+            }
+            return bitmap;
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -250,7 +305,7 @@ public sealed class ArtworkView : FrameworkElement
 
             lock (CacheGate)
             {
-                if (ImageCache.Count > 48) ImageCache.Clear();
+                TrimCache(ImageCache, 48);
                 ImageCache[cacheKey] = bitmap;
             }
             return bitmap;

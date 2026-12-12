@@ -41,6 +41,19 @@
                                           ImagePath="{Binding CoverPathResolved}"
                                           DecodeWidth="320"
                                           CornerRadius="6" />
+                    <Border x:Name="PinBadge"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Margin="0,3,3,0"
+                            Width="18" Height="18"
+                            CornerRadius="9"
+                            Background="#D9101014" BorderBrush="{DynamicResource AppAccentBrush}" BorderThickness="1"
+                            Visibility="Collapsed"
+                            IsHitTestVisible="False">
+                        <Path Data="{StaticResource LocationGeometry}" Width="10" Height="10" Stretch="Uniform"
+                              Fill="{DynamicResource AppAccentBrush}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
                     <Border x:Name="FavoriteBadge"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"

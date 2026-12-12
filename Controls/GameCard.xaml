@@ -4,9 +4,15 @@
              xmlns:controls="clr-namespace:GameLibrary.Controls"
              x:Name="Root"
              Background="Transparent"
+             Margin="6"
              Cursor="Hand"
-             MouseLeftButtonDown="OnMouseLeftButtonDown">
-    <Grid>
+             MouseLeftButtonDown="OnMouseLeftButtonDown"
+             MouseEnter="OnMouseEnter"
+             MouseLeave="OnMouseLeave">
+    <Grid x:Name="CardShell" RenderTransformOrigin="0.5,0.5">
+        <Grid.RenderTransform>
+            <ScaleTransform x:Name="CardScale" ScaleX="1" ScaleY="1" />
+        </Grid.RenderTransform>
         <Border x:Name="CardBorder"
                 Background="{StaticResource GlassTintWhiteBrush}"
                 BorderThickness="0"
@@ -25,6 +31,24 @@
                                       ImagePath="{Binding CoverPathResolved}"
                                       DecodeWidth="640"
                                       TopCornerRadius="9" />
+
+                <Border x:Name="PinBadge"
+                        Grid.Row="0"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Margin="0,8,8,0"
+                        Width="24" Height="24"
+                        CornerRadius="12"
+                        Background="#D9101014"
+                        BorderBrush="{DynamicResource AppAccentBrush}"
+                        BorderThickness="1"
+                        Visibility="Collapsed"
+                        IsHitTestVisible="False">
+                    <Path Data="{StaticResource LocationGeometry}"
+                          Width="12" Height="12" Stretch="Uniform"
+                          Fill="{DynamicResource AppAccentBrush}"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
 
                 <Border x:Name="FavoriteBadge"
                         Grid.Row="0"
@@ -184,6 +208,20 @@
                         IsHitTestVisible="False"
                         Opacity="0" />
             </Grid>
+        </Border>
+
+        <!-- 悬浮描边柔光：透明填充，只有边框经模糊后向外透出，中心不染卡片内部。
+             放在选中描边之下，让绿色选中线仍压在最上层保持清晰。 -->
+        <Border x:Name="GlowBorder"
+                BorderThickness="2"
+                CornerRadius="10"
+                Background="Transparent"
+                BorderBrush="#FFFFFFFF"
+                IsHitTestVisible="False"
+                Opacity="0">
+            <Border.Effect>
+                <BlurEffect Radius="4" />
+            </Border.Effect>
         </Border>
 
         <!-- 描边独立成层，z 序压在卡片内容（含封面）之上。

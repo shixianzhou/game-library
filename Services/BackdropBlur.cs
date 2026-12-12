@@ -25,6 +25,32 @@ public static class BackdropBlur
             source.EndInit();
             source.Freeze();
 
+            return Blur(source);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>对已经解码好的位图（如离屏渲染的预设封面）套用同一套模糊。</summary>
+    public static BitmapSource? Create(BitmapSource source)
+    {
+        if (source == null) return null;
+        try
+        {
+            return Blur(source);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static BitmapSource? Blur(BitmapSource source)
+    {
+        try
+        {
             var converted = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
             var width = converted.PixelWidth;
             var height = converted.PixelHeight;

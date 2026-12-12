@@ -236,7 +236,7 @@
                           controls:ScrollFadeBehavior.Enabled="True"
                           HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
                           Padding="0,0,0,13">
-                <controls:AutoUniformGrid x:Name="GamesPanel" FocusVisualStyle="{x:Null}" CardHeight="264" Gap="16" MinCardWidth="200" />
+                <controls:AutoUniformGrid x:Name="GamesPanel" FocusVisualStyle="{x:Null}" CardHeight="264" Gap="8" MinCardWidth="200" />
             </ScrollViewer>
 
             <ScrollViewer x:Name="ListScroll" FocusVisualStyle="{x:Null}" Grid.Row="1" Margin="28,16,28,0" VerticalScrollBarVisibility="Auto"
@@ -282,6 +282,13 @@
                 <Grid Grid.Row="0" Margin="22,0,14,0">
                     <TextBlock Text="游戏详情" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="PinBackdropButton" Style="{StaticResource IconButton}" Width="32" Height="32"
+                                ToolTip="固定背景" Click="OnPinBackdropClick">
+                            <Path x:Name="PinBackdropGlyph" Data="{StaticResource LocationGeometry}"
+                                  Width="15" Height="15" Stretch="Uniform"
+                                  Fill="Transparent" Stroke="{StaticResource MutedBrush}" StrokeThickness="1.4"
+                                  StrokeLineJoin="Round" />
+                        </Button>
                         <Button x:Name="FavoriteButton" Style="{StaticResource IconButton}" Width="32" Height="32"
                                 ToolTip="收藏" Click="OnFavoriteClick">
                             <Path x:Name="FavoriteHeart" Data="{StaticResource HeartGeometry}"

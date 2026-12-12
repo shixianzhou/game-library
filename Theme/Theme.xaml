@@ -58,6 +58,7 @@
     <FontFamily x:Key="IconFont">Segoe MDL2 Assets</FontFamily>
     <Geometry x:Key="FolderGeometry">M2,5 H8 L10,7 H20 V19 H2 Z M2,8 H20</Geometry>
     <Geometry x:Key="HeartGeometry">M 12,20.5 C 12,20.5 3,14.8 3,8.6 C 3,5.6 5.3,3.4 8.2,3.4 C 10,3.4 11.3,4.3 12,5.6 C 12.7,4.3 14,3.4 15.8,3.4 C 18.7,3.4 21,5.6 21,8.6 C 21,14.8 12,20.5 12,20.5 Z</Geometry>
+    <Geometry x:Key="LocationGeometry">M 12,21 C 12,21 4.5,13.6 4.5,9 C 4.5,5.4 7.8,2.5 12,2.5 C 16.2,2.5 19.5,5.4 19.5,9 C 19.5,13.6 12,21 12,21 Z M 12,6.3 A 2.7,2.7 0 1,0 12,11.7 A 2.7,2.7 0 1,0 12,6.3 Z</Geometry>
 
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
@@ -326,7 +327,7 @@
     <SolidColorBrush x:Key="GlassTintBrush" Color="#85171614" />
     <SolidColorBrush x:Key="GlassTintLightBrush" Color="#2E171614" />
     <!-- 主界面玻璃层：竖向渐变模拟顶部受光，替代平铺白增强玻璃质感 -->
-    <LinearGradientBrush x:Key="GlassTintWhiteBrush" StartPoint="0,0" EndPoint="0,1">
+    <LinearGradientBrush x:Key="GlassTintWhiteBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#1FFFFFFF" Offset="0" />
         <GradientStop Color="#09FFFFFF" Offset="0.55" />
         <GradientStop Color="#05FFFFFF" Offset="1" />
