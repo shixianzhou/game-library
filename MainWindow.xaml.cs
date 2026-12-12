@@ -28,6 +28,11 @@ public partial class MainWindow : Window
 
     private sealed record PlaySession(Guid GameId, DateTime StartedAt);
 
+    private enum AppTab { Games, Favorites, Stats }
+
+    /// <summary>统计记录的保留上限，避免长期游玩后配置无限膨胀。</summary>
+    private const int MaxPlayRecords = 2000;
+
     private LibraryData _data = new();
     private GameEntry? _featured;
     private List<GameEntry> _orderedGames = new();
@@ -35,7 +40,8 @@ public partial class MainWindow : Window
     private string? _accentPendingPath;
     private bool _loaded;
     private bool _closing;
-    private bool _showFavorites;
+    private AppTab _currentTab = AppTab.Games;
+    private bool _showFavorites => _currentTab == AppTab.Favorites;
     private bool _autoMinimizedForPlay;
     private WindowState _stateBeforeAutoMinimize = WindowState.Normal;
 
@@ -318,10 +324,6 @@ public partial class MainWindow : Window
             }
         }
 
-        GameCountText.Text = searching || _filterMode != FilterMode.All
-            ? $"{ordered.Count}/{baseGames.Count}"
-            : ordered.Count.ToString();
-
         if (selectionChanged) RefreshDetail();
     }
 
@@ -362,7 +364,9 @@ public partial class MainWindow : Window
         {
             if (IsInside(focus, BrandTabs))
             {
-                SetTab(e.Key == Key.Right);
+                var delta = e.Key == Key.Right ? 1 : -1;
+                var next = ((int)_currentTab + delta + 3) % 3;
+                SetTab((AppTab)next);
                 e.Handled = true;
                 return true;
             }
@@ -531,25 +535,55 @@ public partial class MainWindow : Window
         PinBackdropButton.ToolTip = isPinned ? "取消固定背景" : "固定背景";
     }
 
-    private void SetTab(bool favorites)
+    private void SetTab(AppTab tab)
     {
-        _showFavorites = favorites;
-        TabGamesUnderline.Visibility = favorites ? Visibility.Collapsed : Visibility.Visible;
-        TabFavoritesUnderline.Visibility = favorites ? Visibility.Visible : Visibility.Collapsed;
-        TabGamesText.Foreground = favorites
-            ? (Brush)FindResource("MutedBrush")
-            : (Brush)FindResource("TextBrush");
+        _currentTab = tab;
+        var favorites = tab == AppTab.Favorites;
+        var stats = tab == AppTab.Stats;
+
+        // 下划线始终占位（只切透明度），保证三个标签结构高度一致、文字基线对齐。
+        TabGamesUnderline.Opacity = tab == AppTab.Games ? 1 : 0;
+        TabFavoritesUnderline.Opacity = favorites ? 1 : 0;
+        TabStatsUnderline.Opacity = stats ? 1 : 0;
+        TabGamesText.Foreground = tab == AppTab.Games
+            ? (Brush)FindResource("TextBrush") : (Brush)FindResource("MutedBrush");
         TabFavoritesText.Foreground = favorites
-            ? (Brush)FindResource("TextBrush")
-            : (Brush)FindResource("MutedBrush");
-        TabGamesText.FontWeight = favorites ? FontWeights.Normal : FontWeights.Bold;
+            ? (Brush)FindResource("TextBrush") : (Brush)FindResource("MutedBrush");
+        TabStatsText.Foreground = stats
+            ? (Brush)FindResource("TextBrush") : (Brush)FindResource("MutedBrush");
+        TabGamesText.FontWeight = tab == AppTab.Games ? FontWeights.Bold : FontWeights.Normal;
         TabFavoritesText.FontWeight = favorites ? FontWeights.Bold : FontWeights.Normal;
-        RefreshCards();
-        RefreshDetail();
+        TabStatsText.FontWeight = stats ? FontWeights.Bold : FontWeights.Normal;
+
+        StatsView.Visibility = stats ? Visibility.Visible : Visibility.Collapsed;
+        if (stats)
+        {
+            // 统计页独占左侧内容区，隐藏搜索行与列表，避免底下卡片透过玻璃卡片显示。
+            SearchRow.Visibility = Visibility.Collapsed;
+            GamesScroll.Visibility = Visibility.Collapsed;
+            ListScroll.Visibility = Visibility.Collapsed;
+            EmptyPanel.Visibility = Visibility.Collapsed;
+            FilterMenu.Visibility = Visibility.Collapsed;
+            RefreshStats();
+        }
+        else
+        {
+            SearchRow.Visibility = Visibility.Visible;
+            RefreshCards();
+            RefreshDetail();
+        }
     }
 
-    private void OnTabGamesClick(object sender, RoutedEventArgs e) => SetTab(false);
-    private void OnTabFavoritesClick(object sender, RoutedEventArgs e) => SetTab(true);
+    /// <summary>统计页随会话结算与切页刷新。</summary>
+    private void RefreshStats()
+    {
+        if (!_loaded) return;
+        StatsView.Refresh(_data);
+    }
+
+    private void OnTabGamesClick(object sender, RoutedEventArgs e) => SetTab(AppTab.Games);
+    private void OnTabFavoritesClick(object sender, RoutedEventArgs e) => SetTab(AppTab.Favorites);
+    private void OnTabStatsClick(object sender, RoutedEventArgs e) => SetTab(AppTab.Stats);
 
     private void OnFavoriteClick(object sender, RoutedEventArgs e)
     {
@@ -899,7 +933,7 @@ public partial class MainWindow : Window
         {
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                CommitPlayTime(session.GameId, elapsed);
+                CommitPlayTime(session.GameId, elapsed, session.StartedAt);
                 if (lastSession && !bootstrapExit) RestoreAfterPlay();
             }));
         }
@@ -909,7 +943,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CommitPlayTime(Guid gameId, TimeSpan elapsed)
+    private void CommitPlayTime(Guid gameId, TimeSpan elapsed, DateTime? startedAt = null)
     {
         if (_closing) return;
         var seconds = (long)Math.Round(elapsed.TotalSeconds);
@@ -919,9 +953,27 @@ public partial class MainWindow : Window
         if (game == null) return;
 
         game.PlayTimeSeconds += seconds;
+        _data.PlayRecords.Add(new PlayRecord
+        {
+            GameId = gameId,
+            StartedAt = startedAt ?? DateTime.Now - elapsed,
+            Seconds = seconds,
+        });
+        TrimPlayRecords();
         SaveLibrary();
         RefreshCards();
         if (_featured?.Id == gameId) RefreshDetail();
+        if (_currentTab == AppTab.Stats) RefreshStats();
+    }
+
+    /// <summary>只留最近若干条统计记录，防止长期使用后配置体积持续增长。</summary>
+    private void TrimPlayRecords()
+    {
+        if (_data.PlayRecords.Count <= MaxPlayRecords) return;
+        _data.PlayRecords = _data.PlayRecords
+            .OrderByDescending(r => r.StartedAt)
+            .Take(MaxPlayRecords)
+            .ToList();
     }
 
     /// <summary>关闭程序时游戏还在运行：把进行中的会话结算掉再退出。</summary>
@@ -943,7 +995,16 @@ public partial class MainWindow : Window
             if (seconds > 0)
             {
                 var game = _data.Games.FirstOrDefault(g => g.Id == session.GameId);
-                if (game != null) game.PlayTimeSeconds += seconds;
+                if (game != null)
+                {
+                    game.PlayTimeSeconds += seconds;
+                    _data.PlayRecords.Add(new PlayRecord
+                    {
+                        GameId = session.GameId,
+                        StartedAt = session.StartedAt,
+                        Seconds = seconds,
+                    });
+                }
             }
             TryDisposeProcess(kv.Key);
         }
@@ -1271,6 +1332,15 @@ public partial class MainWindow : Window
         var hover = Frozen(Mix(Color.FromRgb(0x0F, 0x11, 0x0A), color, 0.14));
         var selected = Frozen(Mix(Color.FromRgb(0x0F, 0x11, 0x0A), color, 0.22));
 
+        // 热力图 5 档：以主亮色为最亮档，向深色背景按不同比例混合派生。
+        // 图例与格子均通过 DynamicResource 绑定，换主亮色时自动跟随。
+        var heatBase = Color.FromRgb(0x0F, 0x11, 0x0A);
+        var heat0 = Frozen(Mix(heatBase, color, 0.06));
+        var heat1 = Frozen(Mix(heatBase, color, 0.24));
+        var heat2 = Frozen(Mix(heatBase, color, 0.48));
+        var heat3 = Frozen(Mix(heatBase, color, 0.73));
+        var heat4 = accent;
+
         var app = Application.Current;
         if (app != null)
         {
@@ -1280,6 +1350,11 @@ public partial class MainWindow : Window
             app.Resources["AppAccentSoftBrush"] = soft;
             app.Resources["AppAccentHoverBrush"] = hover;
             app.Resources["AppAccentSelectedBrush"] = selected;
+            app.Resources["HeatmapBrush0"] = heat0;
+            app.Resources["HeatmapBrush1"] = heat1;
+            app.Resources["HeatmapBrush2"] = heat2;
+            app.Resources["HeatmapBrush3"] = heat3;
+            app.Resources["HeatmapBrush4"] = heat4;
         }
         else
         {
@@ -1289,6 +1364,11 @@ public partial class MainWindow : Window
             Resources["AppAccentSoftBrush"] = soft;
             Resources["AppAccentHoverBrush"] = hover;
             Resources["AppAccentSelectedBrush"] = selected;
+            Resources["HeatmapBrush0"] = heat0;
+            Resources["HeatmapBrush1"] = heat1;
+            Resources["HeatmapBrush2"] = heat2;
+            Resources["HeatmapBrush3"] = heat3;
+            Resources["HeatmapBrush4"] = heat4;
         }
 
         if (_featured?.Favorite == true)
@@ -1630,6 +1710,23 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Escape)
         {
             ClearSelection();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None
+                 && !AppMenu.IsOpen && FilterMenu.Visibility != Visibility.Visible)
+        {
+            // Tab 键在头部三个标签间循环切换（游戏 / 收藏 / 统计）。
+            // 不依赖当前焦点位置：启动后或点击页面后焦点可能在别处，Tab 仍应切标签；
+            // 切换后主动把焦点移回当前标签按钮，保证后续 Tab 行为一致、不被默认导航带偏。
+            var next = ((int)_currentTab + 1) % 3;
+            SetTab((AppTab)next);
+            var activeButton = _currentTab switch
+            {
+                AppTab.Games => TabGamesButton,
+                AppTab.Favorites => TabFavoritesButton,
+                _ => TabStatsButton,
+            };
+            activeButton.Focus();
             e.Handled = true;
         }
         else if (e.Key == Key.Enter && _featured != null

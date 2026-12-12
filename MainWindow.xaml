@@ -114,12 +114,19 @@
                                    Foreground="{StaticResource MutedBrush}" />
                         <Border x:Name="TabFavoritesUnderline" Height="2" Margin="0,5,0,0"
                                 CornerRadius="1" Background="{DynamicResource AppAccentBrush}"
-                                Visibility="Collapsed" />
+                                Opacity="0" />
                     </StackPanel>
                 </Button>
-                <TextBlock x:Name="GameCountText" Text="0" FontSize="11.5" FontWeight="SemiBold"
-                           Foreground="{DynamicResource AppAccentBrush}"
-                           VerticalAlignment="Center" Margin="16,0,0,0" />
+                <Button x:Name="TabStatsButton" Style="{StaticResource TabButton}" Margin="26,0,0,0"
+                        Click="OnTabStatsClick">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="TabStatsText" Text="统计" FontSize="15" FontWeight="Normal"
+                                   Foreground="{StaticResource MutedBrush}" />
+                        <Border x:Name="TabStatsUnderline" Height="2" Margin="0,5,0,0"
+                                CornerRadius="1" Background="{DynamicResource AppAccentBrush}"
+                                Opacity="0" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0">
@@ -181,6 +188,9 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
+            <controls:StatsPanel x:Name="StatsView" Grid.Row="0" Grid.RowSpan="2"
+                                 Visibility="Collapsed" Panel.ZIndex="5" />
+
             <Grid x:Name="SearchRow" FocusVisualStyle="{x:Null}" Grid.Row="0" Margin="28,16,28,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MaxWidth="480" />
@@ -236,7 +246,7 @@
                           controls:ScrollFadeBehavior.Enabled="True"
                           HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
                           Padding="0,0,0,13">
-                <controls:AutoUniformGrid x:Name="GamesPanel" FocusVisualStyle="{x:Null}" CardHeight="264" Gap="8" MinCardWidth="200" />
+                <controls:AutoUniformGrid x:Name="GamesPanel" FocusVisualStyle="{x:Null}" CardHeight="264" Gap="4" MinCardWidth="200" />
             </ScrollViewer>
 
             <ScrollViewer x:Name="ListScroll" FocusVisualStyle="{x:Null}" Grid.Row="1" Margin="28,16,28,0" VerticalScrollBarVisibility="Auto"

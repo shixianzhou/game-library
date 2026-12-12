@@ -176,6 +176,7 @@ public sealed class LibraryStore
         data.Games ??= new List<GameEntry>();
         data.Window ??= new WindowSettings();
         data.Settings ??= new AppSettings();
+        data.PlayRecords ??= new List<PlayRecord>();
         data.Settings.Background ??= new BackgroundSettings();
         if (data.Settings.Background.DisplayMode is not ("填充" or "适应"))
             data.Settings.Background.DisplayMode = "填充";
@@ -213,6 +214,11 @@ public sealed class LibraryStore
             normalized.Add(game);
         }
         data.Games = normalized;
+
+        // 统计记录只保留仍存在的游戏，且丢弃时长非法的条目。
+        data.PlayRecords = data.PlayRecords
+            .Where(r => r != null && seen.Contains(r.GameId) && r.Seconds > 0)
+            .ToList();
 
         // 固定背景指向的游戏已被删除或配置里根本不存在时，清除固定，回落到跟随选中游戏。
         // 放在 Id 规范化之后判断，确保用的是规范化后的有效 Id。
