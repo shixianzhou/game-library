@@ -288,9 +288,12 @@ public partial class MainWindow : Window
         }
 
         var hasGames = ordered.Count > 0;
-        GamesScroll.Visibility = hasGames && !_listView ? Visibility.Visible : Visibility.Collapsed;
-        ListScroll.Visibility = hasGames && _listView ? Visibility.Visible : Visibility.Collapsed;
-        EmptyPanel.Visibility = hasGames ? Visibility.Collapsed : Visibility.Visible;
+        // 统计页独占左侧内容区：RefreshCards 被设置/增删/导入等路径调用时，
+        // 不能把游戏区重新显示出来，否则会与 StatsView 重叠。
+        var inStats = _currentTab == AppTab.Stats;
+        GamesScroll.Visibility = !inStats && hasGames && !_listView ? Visibility.Visible : Visibility.Collapsed;
+        ListScroll.Visibility = !inStats && hasGames && _listView ? Visibility.Visible : Visibility.Collapsed;
+        EmptyPanel.Visibility = !inStats && !hasGames ? Visibility.Visible : Visibility.Collapsed;
         if (!hasGames)
         {
             var noMatch = searching && baseGames.Count > 0;
@@ -350,7 +353,7 @@ public partial class MainWindow : Window
         UpdateBackdrop();
     }
 
-    /// <summary>方向键在网格/列表里移动选中项；焦点在顶栏 tab 上时左右键切换“游戏 / 收藏”。</summary>
+    /// <summary>方向键只用于在网格/列表里移动选中项，不影响顶部标签。</summary>
     private bool TryHandleArrowKey(KeyEventArgs e)
     {
         if (Keyboard.Modifiers != ModifierKeys.None) return false;
@@ -358,19 +361,6 @@ public partial class MainWindow : Window
         if (_orderedGames.Count == 0) return false;
 
         var index = _featured == null ? -1 : _orderedGames.FindIndex(g => g.Id == _featured.Id);
-        var focus = Keyboard.FocusedElement as DependencyObject;
-
-        if (e.Key is Key.Left or Key.Right && focus != null)
-        {
-            if (IsInside(focus, BrandTabs))
-            {
-                var delta = e.Key == Key.Right ? 1 : -1;
-                var next = ((int)_currentTab + delta + 3) % 3;
-                SetTab((AppTab)next);
-                e.Handled = true;
-                return true;
-            }
-        }
 
         var columns = _listView ? 1 : Math.Max(1, GamesPanel.LastColumnCount);
         var target = e.Key switch
@@ -394,15 +384,6 @@ public partial class MainWindow : Window
         if (target != index) SelectGame(_orderedGames[target]);
         e.Handled = true;
         return true;
-    }
-
-    private static bool IsInside(DependencyObject element, DependencyObject ancestor)
-    {
-        for (DependencyObject? current = element; current != null; current = VisualTreeHelper.GetParent(current))
-        {
-            if (ReferenceEquals(current, ancestor)) return true;
-        }
-        return false;
     }
 
     private void ClearSelection()
